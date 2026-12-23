@@ -132,6 +132,72 @@ for _, project := range projects.Data {
 }
 ```
 
+### Get Project Details
+
+```go
+ctx := context.Background()
+
+project, err := client.Projects.Get(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Project: %s (ID: %s)\n", project.Data.Name, project.Data.ID)
+```
+
+### Create a Project
+
+```go
+ctx := context.Background()
+
+req := &v2beta1.CreateProjectRequest{
+    Name: "my-project",
+}
+
+project, err := client.Projects.Create(ctx, req, v2beta1.WithOrg("your-org-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Created: %s (ID: %s)\n", project.Data.Name, project.Data.ID)
+```
+
+### Create a Project with Billing Account and SSO
+
+```go
+ctx := context.Background()
+
+req := &v2beta1.CreateProjectRequest{
+    Name:             "my-project",
+    BillingAccountID: "your-billing-account-id",
+    SSOConfigIDs:     []string{"your-sso-config-id"},
+}
+
+project, err := client.Projects.Create(ctx, req, v2beta1.WithOrg("your-org-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Created: %s (ID: %s)\n", project.Data.Name, project.Data.ID)
+```
+
+### Update a Project
+
+```go
+ctx := context.Background()
+
+req := &v2beta1.UpdateProjectRequest{
+    Name: "renamed-project",
+}
+
+project, err := client.Projects.Update(ctx, req, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Updated: %s\n", project.Data.Name)
+```
+
 ### Delete a Project
 
 ```go
