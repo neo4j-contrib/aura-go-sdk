@@ -1,0 +1,41 @@
+# Weekly mutation lane (ADR-0016): gremlins over the shipped code, red when the
+# surviving mutants differ from testdata/mutation/known-survivors.txt.
+# Scheduled, not a pull-request gate.
+name: Mutation
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GREMLINS_VERSION: v0.10.1
+
+jobs:
+  gremlins:
+    name: gremlins
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Install gremlins
+        run: go install "github.com/go-gremlins/gremlins/cmd/gremlins@${GREMLINS_VERSION}"
+      - name: Mutation check
+        shell: bash # -eo pipefail, so tee does not mask a failure
+        run: scripts/mutation-check.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Explain failure
+        if: failure()
+        run: |
+          echo "::error title=mutation::Surviving mutants differ from testdata/mutation/known-survivors.txt."
+          echo "Rule: the known-survivors list only shrinks (ADR-0016)."
+          echo "Fix: a new survivor is a test gap: add a test that kills it and file it as a ticket if not fixed now."
+          echo "     A listed survivor that is now killed: delete its line."
+          echo "Escalate: listing a new survivor needs a reviewed PR giving why it is equivalent (ADR-0010)."

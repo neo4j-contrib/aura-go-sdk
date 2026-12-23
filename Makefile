@@ -1,5 +1,5 @@
 
-.PHONY: all build test clean fmt lint security vulncheck licenses secrets
+.PHONY: all build test clean fmt lint security vulncheck licenses secrets mutation
 
 all: fmt lint test
 
@@ -34,3 +34,7 @@ licenses:
 
 secrets:
 	gitleaks git --redact --no-banner --exit-code 1 .
+
+# Mutation lane (ADR-0016). Needs gremlins and jq on PATH.
+mutation:
+	scripts/mutation-check.sh

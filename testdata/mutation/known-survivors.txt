@@ -1,0 +1,66 @@
+# Known surviving mutants in shipped code (ADR-0016).
+#
+# One gremlins mutant id per line, optionally followed by "  # reason".
+# This list ONLY SHRINKS. scripts/mutation-check.sh fails when a mutant not
+# listed here survives, and when a listed one is now killed or gone.
+# Kill a survivor by adding a test, then delete its line. A new line is
+# allowed only for an equivalent mutant, with its reason, in a reviewed PR.
+#
+# Initial list: the survivors on main when the lane was introduced.
+client.go:NewClient:CONDITIONALS_BOUNDARY#1
+client.go:WithDefaultHeaders:CONDITIONALS_BOUNDARY#1
+client.go:resolveClientVersion:CONDITIONALS_NEGATION#1
+graphanalytics.go:GetGDSSessionData.UnmarshalJSON:CONDITIONALS_NEGATION#2
+graphanalytics.go:GetGDSSessionData.UnmarshalJSON:CONDITIONALS_NEGATION#4
+instances.go:instanceService.CreateFromInstance:CONDITIONALS_NEGATION#7
+instances.go:instanceService.CreateFromSnapshot:CONDITIONALS_NEGATION#9
+instances.go:validateCreateInstanceConfig:CONDITIONALS_BOUNDARY#1
+internal/api/api.go:apiRequestService.doAuthenticatedRequest:ARITHMETIC_BASE#3
+internal/api/api.go:apiRequestService.doAuthenticatedRequest:CONDITIONALS_BOUNDARY#2
+internal/api/api.go:apiRequestService.doAuthenticatedRequest:INVERT_LOGICAL#1
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_BOUNDARY#1
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_BOUNDARY#2
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_BOUNDARY#3
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_BOUNDARY#4
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_BOUNDARY#6
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_BOUNDARY#7
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_BOUNDARY#8
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_NEGATION#1
+internal/api/api.go:authManager.ensureValidToken:CONDITIONALS_NEGATION#3
+internal/api/api.go:authManager.ensureValidToken:INVERT_LOGICAL#4
+internal/api/api.go:parseError:CONDITIONALS_BOUNDARY#2
+internal/httpclient/httpclient.go:NewHTTPService:ARITHMETIC_BASE#1
+internal/httpclient/httpclient.go:NewHTTPService:ARITHMETIC_BASE#2
+internal/httpclient/httpclient.go:NewHTTPService:ARITHMETIC_BASE#3
+internal/httpclient/httpclient.go:NewHTTPService:ARITHMETIC_BASE#4
+internal/httpclient/httpclient.go:NewHTTPService:ARITHMETIC_BASE#5
+internal/httpclient/httpclient.go:NewHTTPService:CONDITIONALS_NEGATION#1
+internal/httpclient/httpclient.go:networkOnlyRetryPolicy:CONDITIONALS_NEGATION#1
+internal/httpclient/httpclient.go:networkOnlyRetryPolicy:CONDITIONALS_NEGATION#2
+internal/httpclient/httpclient.go:networkOnlyRetryPolicy:CONDITIONALS_NEGATION#3
+internal/httpclient/httpclient.go:networkOnlyRetryPolicy:INVERT_LOGICAL#1
+internal/httpclient/types.go:DefaultMaxResponseSize:ARITHMETIC_BASE#1
+internal/httpclient/types.go:DefaultMaxResponseSize:ARITHMETIC_BASE#2
+prometheus.go:prometheusService.GetInstanceHealth:CONDITIONALS_NEGATION#2
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#1
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#10
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#2
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#3
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#4
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#6
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#7
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#8
+prometheus.go:prometheusService.assessHealth:CONDITIONALS_BOUNDARY#9
+prometheus.go:prometheusService.doFetchRawMetrics:CONDITIONALS_NEGATION#1
+prometheus.go:prometheusService.parsePrometheusMetrics:CONDITIONALS_NEGATION#2
+prometheus.go:prometheusService.parsePrometheusMetrics:CONDITIONALS_NEGATION#3
+prometheus.go:prometheusService.parsePrometheusMetrics:INVERT_LOGICAL#2
+prometheus.go:prometheusService.parsePrometheusMetrics:INVERT_LOGICAL#3
+prometheus.go:prometheusService.parsePrometheusMetrics:INVERT_LOGICAL#4
+v2beta1/client.go:NewClient:CONDITIONALS_BOUNDARY#1
+v2beta1/client.go:WithBaseURL:CONDITIONALS_NEGATION#1
+v2beta1/client.go:init:CONDITIONALS_NEGATION#1
+v2beta1/client.go:init:CONDITIONALS_NEGATION#2
+v2beta1/client.go:init:INVERT_LOGICAL#1
+v2beta1/client.go:init:INVERT_LOGICAL#2
+v2beta1/instances.go:instanceService.Update:CONDITIONALS_NEGATION#3
