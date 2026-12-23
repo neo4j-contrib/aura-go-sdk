@@ -184,6 +184,8 @@ User documentation for v2beta1.md is in  docs/v2beta1.md.  All changes to must b
   serialised; these tests assert only path + method + body, never response field contents
   unless the response shape is the point.
 
+- Usage patterns are runnable `Example` functions in `example_test.go` with a checked `// Output:` (ADR-0013); a change to a shown pattern (scope precedence, body-first, validation messages) updates its example in the same PR
+
 ## Adding a service / endpoint in v2beta1
 
 Mirror `instances.go` / `instances_test.go` (v2beta1 versions). In `v2beta1`, do **not**

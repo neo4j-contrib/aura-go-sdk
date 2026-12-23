@@ -57,6 +57,11 @@ linters:
       # from main with log.Fatal.
       - path: ^examples/
         linters: [forbidigo, gocritic, gosec, unconvert]
+      # Runnable godoc examples (ADR-0013) read like user code, which exits
+      # with log.Fatal.
+      - path: example_test\.go$
+        linters: [gocritic]
+        text: exitAfterDefer
       # Tests assert the concrete error type the SDK returns; errors.As
       # would hide a regression that started wrapping it.
       - path: _test\.go$
