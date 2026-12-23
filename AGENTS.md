@@ -409,6 +409,9 @@ Gates are fixed or escalated, never bypassed (ADR-0010).
 | Tests (incl. `TestAPISurface`, `TestADRs`) | CI `Test` | `go test -race ./... -timeout 120s` | Fix the code or ADR; regenerate the golden file only for a deliberate, reviewed surface change |
 | Lint and format | CI `Lint` | `golangci-lint run`, `go fmt ./...` | Fix the code; a `//nolint` needs a reason comment |
 | Merged tree compiles | `swf-merge-compiles` | rebase on `main`, then build | Rebase and fix on the branch |
+| Vulnerabilities | `Security` / govulncheck | `make vulncheck` (on the latest Go) | Upgrade the affected module; a stdlib finding needs a newer Go patch. No fixed version: escalate (ADR-0011) |
+| Dependency licences | `Security` / go-licenses | `make licenses` | Replace the dependency; a new licence on the allow-list is a maintainer decision |
+| Secrets | `Security` / gitleaks | `make secrets` | Rotate the secret, then remove it from the branch; a secret on `main` goes to a maintainer |
 | Stellar review | `stellar-review` | local stellar round | Fix blocker/critical/high/medium; defer low/nit to a tracked follow-up |
 
 - **Never merge over a red required check.** If it cannot be fixed in the change, stop and escalate to the human driver with the gate, the failure and the options
