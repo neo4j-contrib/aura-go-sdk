@@ -22,6 +22,30 @@ golangci-lint run
 go fmt ./...
 ```
 
+## Decision Log
+
+Decisions about public API shape, package layout and versioning, dependencies,
+wire behaviour and repository process are recorded as ADRs in
+[`docs/adr/`](docs/adr/) **before** the implementation, or in the same PR
+([ADR-0001](docs/adr/0001-architecture-decisions-are-recorded-as-adrs.md)).
+The format, statuses, numbering and writing rules are in
+[`docs/adr/README.md`](docs/adr/README.md); start from `docs/adr/template.md`.
+
+- Not ADR-worthy: another endpoint that follows an existing ADR, bug fixes,
+  stylistic or trivially reversible edits
+- Before deciding something, check whether an ADR already covers it; do not
+  reopen an accepted or rejected ADR without new information
+- An implementation PR merges only with its governing ADR `accepted`; an ADR
+  co-landing with its code lands `accepted`, one landing alone lands `proposed`
+- Accepted ADRs are immutable: a change of mind is a new ADR that `SUPERSEDES`
+  the old one, whose status becomes `superseded`
+- **ADRs are public records**: no ticket ids (`ASDK-…`, `DEVSURF-…`), no
+  `linear.app` links, no person names, no credentials or unreleased plans
+- `TestADRs` (`internal/adrcheck`) enforces the mechanical rules as part of
+  `go test ./...`; fix the ADR, never the check
+- Where this file restates a rule and an accepted ADR disagrees, the ADR wins
+  and this file is corrected
+
 ## Architecture
 
 - Package `aura` (root): public API surface — service types, client, options
@@ -29,6 +53,7 @@ go fmt ./...
 - `internal/api`: HTTP request service abstraction
 - `internal/httpclient`: retryable HTTP client wrapping `retryablehttp`
 - `internal/utils`: validation helpers (`ValidateInstanceID`, `ValidateTenantID`, `ValidateSnapshotID`, the `RequiredID` constructors + `Validate(ctx, logger, …)`, and the `*Path` builders used by `v2beta1`)
+- `internal/adrcheck`: validates the ADRs in `docs/adr/` (see "Decision Log" above)
 - `internal/apisurface`: renders the exported API of a package (`aura`, `v2beta1`) to deterministic text for the golden-file contract test (see "API Surface Golden Test" below)
 - Each `aura` service holds `api api.RequestService`, `timeout time.Duration`, `logger *slog.Logger`; each `v2beta1` service holds those plus a `defaultScope requestScope` field
 - Services apply `context.WithTimeout` on every method call; cancellation propagates through the HTTP layer
@@ -62,6 +87,9 @@ go fmt ./...
 ## v2beta1 Design
 
 This is the design contract for the beta `v2beta1` sub-package. Preserve it when adding or changing anything in `v2beta1/`.
+The reasons behind it are recorded in ADRs 0002 (sub-package), 0003 (flat
+scope, last option wins, no nested view layer), 0004 (body-first), 0006
+(User-Agent segment) and 0008 (beta changes are `Changed`) in `docs/adr/`.
 
 **Module & import.** `v2beta1/` is a *sub-package of the single module* `github.com/neo4j-contrib/aura-go-sdk` — there is no `v2beta1/go.mod`; it builds with the same `go build ./...`. Import it as `v2beta1 "github.com/neo4j-contrib/aura-go-sdk/v2beta1"`. The Architecture note that "a future v2 will be a separate module, not a path suffix" refers to a *stable major version*; `v2beta1` is the beta and currently lives as a sub-package.
 
