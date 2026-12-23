@@ -141,5 +141,6 @@ An ADR records the why and the shape of a decision, not the code.
 | [0008](./0008-v2beta1-surface-changes-are-expected-and-recorded-as-changed.md) | v2beta1 surface changes are expected and recorded as Changed | accepted |
 | [0009](./0009-pull-requests-follow-one-description-template.md) | Pull requests follow one description template | accepted |
 | [0010](./0010-gates-are-fixed-or-escalated-never-bypassed.md) | Gates are fixed or escalated, never bypassed | accepted |
+| [0011](./0011-ci-scans-for-vulnerabilities-licences-and-secrets.md) | CI scans for vulnerabilities, licences and secrets | accepted |
 
 Add a row here in the same change that adds an ADR.

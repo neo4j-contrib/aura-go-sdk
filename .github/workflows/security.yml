@@ -1,0 +1,103 @@
+# Security gates (ADR-0011): known vulnerabilities, dependency licences and
+# committed secrets. Each job runs the matching Makefile target. Each job prints the rule, the fix and the escalation when
+# it fails (ADR-0010).
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, so a new advisory against an unchanged tree is still seen.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOVULNCHECK_VERSION: v1.11.0
+  GO_LICENSES_VERSION: v2.0.1
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  govulncheck:
+    name: Vulnerabilities (govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Scan with the latest stable Go: the standard library a caller links is
+      # their own toolchain's, so the useful question is whether our code and
+      # dependencies are clean on a current, patched Go.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          check-latest: true
+      - name: Install govulncheck
+        run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+      - name: Run govulncheck
+        run: make vulncheck
+      - name: Explain failure
+        if: failure()
+        run: |
+          echo "::error title=govulncheck::A vulnerability is reachable from this module's code."
+          echo "Rule: no known vulnerability reachable from aura-go-sdk code (ADR-0011)."
+          echo "Fix: upgrade the affected module (go get <module>@<fixed version> && go mod tidy)."
+          echo "     A standard-library finding is fixed by a new Go patch release; re-run once setup-go picks it up."
+          echo "Escalate: if no fixed version exists, stop and escalate to the maintainers. Never suppress the finding (ADR-0010)."
+
+  licenses:
+    name: Dependency licences (go-licenses)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Install go-licenses
+        run: go install "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}"
+      - name: Check licences
+        run: make licenses
+      - name: Explain failure
+        if: failure()
+        run: |
+          echo "::error title=go-licenses::A dependency's licence is not on the allow-list."
+          echo "Rule: every linked dependency uses a licence in ALLOWED_LICENSES in the Makefile (ADR-0011)."
+          echo "Fix: replace or drop the dependency."
+          echo "Escalate: a new licence is a maintainer decision, made in a reviewed change to ALLOWED_LICENSES in the Makefile (ADR-0010)."
+
+  gitleaks:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Scan history
+        run: make secrets
+      - name: Explain failure
+        if: failure()
+        run: |
+          echo "::error title=gitleaks::A secret appears in the git history."
+          echo "Rule: no credentials in the repository, in any commit (ADR-0011)."
+          echo "Fix: revoke and rotate the secret first; then remove it from the branch (rewrite the PR's commits)."
+          echo "Escalate: a secret already on main needs a maintainer to rotate it and decide on history rewriting."
+          echo "A false positive is allow-listed only in a reviewed .gitleaks.toml change that says why (ADR-0010)."
