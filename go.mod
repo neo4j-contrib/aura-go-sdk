@@ -1,6 +1,6 @@
 module github.com/neo4j-contrib/aura-go-sdk
 
-go 1.24
+go 1.27.5
 
 require (
 	github.com/hashicorp/go-retryablehttp v0.7.8
