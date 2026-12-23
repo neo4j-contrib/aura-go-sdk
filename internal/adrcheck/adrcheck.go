@@ -47,8 +47,51 @@ var (
 // key order: optional keys may be absent, but present keys follow it.
 type field struct {
 	name     string
-	list     bool
 	required bool
+	list     *listRule // non-nil for a list key
+}
+
+// listRule is the rule shared by every list key: not empty when present,
+// each entry checked, entries sorted and unique.
+type listRule struct {
+	emptyRule string
+	emptyMsg  func(key string) string
+	orderRule string
+	orderMsg  func(key string) string
+	// entry checks one entry and returns the value it sorts by; keep is
+	// false when the entry is too malformed to take part in the order rule.
+	entry func(x adrCheck, key, e string) (value string, keep bool)
+	edge  bool // entries name other ADRs
+}
+
+var tagList = &listRule{
+	emptyRule: "tags", emptyMsg: func(string) string { return "give at least one tag" },
+	orderRule: "tags", orderMsg: func(string) string { return "sort the tags and remove duplicates" },
+	entry: func(x adrCheck, _, t string) (string, bool) {
+		if !kebabRE.MatchString(t) {
+			x.add("tags", "tag %q must be lower-case kebab-case", t)
+		}
+		return t, true
+	},
+}
+
+var edgeList = &listRule{
+	emptyRule: "edge-format", emptyMsg: func(key string) string { return key + " is empty: remove the key" },
+	orderRule: "edge-order", orderMsg: func(key string) string {
+		return "sort the " + key + " entries by number and remove duplicates"
+	},
+	entry: func(x adrCheck, key, e string) (string, bool) {
+		m := edgeRE.FindStringSubmatch(e)
+		if m == nil {
+			x.add("edge-format", "%s entry %s must be written \"[[adr/NNNN-slug]]\" in double quotes", key, e)
+			return "", false
+		}
+		if !x.known[m[1]] {
+			x.add("edge-target", "%s names %s, which is not an ADR in docs/adr", key, m[1])
+		}
+		return m[1], true
+	},
+	edge: true,
 }
 
 var fields = []field{
@@ -59,14 +102,11 @@ var fields = []field{
 	{name: "name", required: true},
 	{name: "status", required: true},
 	{name: "status_note"},
-	{name: "tags", list: true, required: true},
+	{name: "tags", required: true, list: tagList},
 	{name: "title", required: true},
-	{name: "REFERENCES", list: true},
-	{name: "SUPERSEDES", list: true},
+	{name: "REFERENCES", list: edgeList},
+	{name: "SUPERSEDES", list: edgeList},
 }
-
-// edgeKeys are the list keys whose entries point at other ADRs.
-var edgeKeys = []string{"REFERENCES", "SUPERSEDES"}
 
 var (
 	areas    = []string{"process", "sdk", "v1", "v2beta1"}
@@ -148,7 +188,6 @@ func CheckDir(dir string) ([]Finding, error) {
 
 	c := &checker{known: map[string]bool{}, parsed: map[string]*adr{}}
 	byNumber := map[string][]string{}
-	numbers := map[string]string{} // file name to number
 	for _, e := range entries {
 		name := e.Name()
 		if e.IsDir() || nonADRFiles[name] {
@@ -159,11 +198,22 @@ func CheckDir(dir string) ([]Finding, error) {
 			c.report(name, "file-name", "name the file NNNN-short-kebab-slug.md (four digits, lower-case kebab slug)")
 			continue
 		}
-		// Index every well-named file before parsing, so a file with broken
-		// frontmatter still resolves as a link or edge target for the others.
+		// Every well-named file is known, even when its frontmatter cannot be
+		// read, so it still resolves as a link or edge target for the others.
+		// The cross-file rules run only after this loop has seen every file.
 		c.known[strings.TrimSuffix(name, ".md")] = true
 		byNumber[m[1]] = append(byNumber[m[1]], name)
-		numbers[name] = m[1]
+
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return nil, err
+		}
+		a, err := parse(name, m[1], string(data))
+		if err != nil {
+			c.report(name, "frontmatter", "%s", err)
+			continue
+		}
+		c.parsed[a.stem] = a
 	}
 
 	for num, files := range byNumber {
@@ -173,19 +223,6 @@ func CheckDir(dir string) ([]Finding, error) {
 				c.report(f, "duplicate-number", "number %s is used by %s; the later PR renumbers its ADR to the next free number", num, strings.Join(files, ", "))
 			}
 		}
-	}
-
-	for name, number := range numbers {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			return nil, err
-		}
-		a, err := parse(name, number, string(data))
-		if err != nil {
-			c.report(name, "frontmatter", "%s", err)
-			continue
-		}
-		c.parsed[a.stem] = a
 	}
 
 	for _, a := range c.parsed {
@@ -224,7 +261,7 @@ func parse(file, number, raw string) (*adr, error) {
 	for _, l := range lines[1:end] {
 		switch {
 		case strings.HasPrefix(l, "  - "):
-			if !current.list {
+			if current.list == nil {
 				return nil, fmt.Errorf("list item %q is not under a list key (tags, REFERENCES, SUPERSEDES)", l)
 			}
 			a.lists[current.name] = append(a.lists[current.name], strings.TrimPrefix(l, "  - "))
@@ -236,7 +273,7 @@ func parse(file, number, raw string) (*adr, error) {
 			}
 			a.keys = append(a.keys, k)
 			current = lookupField(k) // an unknown key is reported by the key rules
-			if current.list {
+			if current.list != nil {
 				if v != "" {
 					return nil, fmt.Errorf("%s is a list: put each entry on its own '  - ' line", k)
 				}
@@ -283,8 +320,7 @@ func (x adrCheck) add(rule, format string, args ...any) {
 func (x adrCheck) run() {
 	x.checkKeys()
 	x.checkScalars()
-	x.checkTags()
-	edges := x.checkEdges()
+	edges := x.checkLists()
 	x.checkBody(edges)
 	x.checkWholeFile()
 }
@@ -322,62 +358,43 @@ func (x adrCheck) checkScalars() {
 	}
 }
 
-// checkTags: present, kebab-case, sorted, unique.
-func (x adrCheck) checkTags() {
-	if !slices.Contains(x.a.keys, "tags") {
-		return // reported by frontmatter-missing
-	}
-	tags := x.a.lists["tags"]
-	if len(tags) == 0 {
-		x.add("tags", "give at least one tag")
-	}
-	for _, t := range tags {
-		if !kebabRE.MatchString(t) {
-			x.add("tags", "tag %q must be lower-case kebab-case", t)
+// checkLists applies each list key's rule and the supersede-status rule.
+// It returns the set of ADR stems the edge keys name.
+func (x adrCheck) checkLists() map[string]bool {
+	values := map[string][]string{} // list key to its well-formed values
+	for _, f := range fields {
+		r := f.list
+		if r == nil || !slices.Contains(x.a.keys, f.name) {
+			continue // absence is reported by frontmatter-missing when required
 		}
-	}
-	if !sortedUnique(tags) {
-		x.add("tags", "sort the tags and remove duplicates")
-	}
-}
-
-// checkEdges checks REFERENCES and SUPERSEDES: not empty when present, each
-// entry well-formed and naming an ADR, entries sorted and unique. It returns
-// the set of ADR stems the edges name.
-func (x adrCheck) checkEdges() map[string]bool {
-	edges := map[string]bool{}
-	for _, key := range edgeKeys {
-		entries := x.a.lists[key]
-		if len(entries) == 0 && slices.Contains(x.a.keys, key) {
-			x.add("edge-format", "%s is empty: remove the key", key)
+		entries := x.a.lists[f.name]
+		if len(entries) == 0 {
+			x.add(r.emptyRule, "%s", r.emptyMsg(f.name))
 		}
-		var targets []string
 		for _, e := range entries {
-			m := edgeRE.FindStringSubmatch(e)
-			if m == nil {
-				x.add("edge-format", "%s entry %s must be written \"[[adr/NNNN-slug]]\" in double quotes", key, e)
-				continue
-			}
-			targets = append(targets, m[1])
-			edges[m[1]] = true
-			if !x.known[m[1]] {
-				x.add("edge-target", "%s names %s, which is not an ADR in docs/adr", key, m[1])
+			if v, keep := r.entry(x, f.name, e); keep {
+				values[f.name] = append(values[f.name], v)
 			}
 		}
-		if !sortedUnique(targets) {
-			x.add("edge-order", "sort the %s entries by number and remove duplicates", key)
+		if !sortedUnique(values[f.name]) {
+			x.add(r.orderRule, "%s", r.orderMsg(f.name))
+		}
+	}
+
+	edges := map[string]bool{}
+	for _, f := range fields {
+		if f.list != nil && f.list.edge {
+			for _, v := range values[f.name] {
+				edges[v] = true
+			}
 		}
 	}
 
 	// A superseded ADR must say so. A target whose frontmatter could not be
-	// read is skipped here; it carries its own frontmatter finding.
-	for _, e := range x.a.lists["SUPERSEDES"] {
-		m := edgeRE.FindStringSubmatch(e)
-		if m == nil {
-			continue
-		}
-		if t, ok := x.parsed[m[1]]; ok && t.scalars["status"] != "superseded" {
-			x.add("supersede-status", "this ADR supersedes %s, so set that ADR's status to superseded with a status_note", m[1])
+	// read has its own frontmatter finding, so it is skipped here.
+	for _, v := range values["SUPERSEDES"] {
+		if t, ok := x.parsed[v]; ok && t.scalars["status"] != "superseded" {
+			x.add("supersede-status", "this ADR supersedes %s, so set that ADR's status to superseded with a status_note", v)
 		}
 	}
 	return edges
