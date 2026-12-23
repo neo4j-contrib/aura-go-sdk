@@ -476,6 +476,10 @@ To bypass the check for a PR that genuinely needs no entry (docs-only, CI-only, 
 
 Contributions are welcome! Please feel free to submit issues or pull requests.
 
+Design decisions and the reasons for them are recorded as architecture
+decision records in [`docs/adr/`](docs/adr/). A change to the public API or to
+how the SDK works starts with an ADR.
+
 ## License
 
 See [LICENSE](LICENSE) file for details.
