@@ -393,10 +393,30 @@ Commit the resulting diff in `testdata/api_surface.golden` (or `v2beta1/testdata
 
 ## PR Conventions
 
+- Title and body follow `.github/pull_request_template.md`; guidance and a filled example are in `docs/pr-descriptions.md` (ADR-0009). Verification lists only what actually ran, and the body is updated after every fix round
 - One logical change per PR; breaking changes (renamed types, removed fields, interface additions) get their own PR
 - A changie fragment in `.changes/unreleased/` is required for every user-visible change — run `changie new` and commit the generated YAML alongside your code
 - PRs that touch only docs, CI, or tests may add the `no-changelog` label to bypass the changelog check workflow
 - Required checks before review: `go test -race ./...`, `golangci-lint run`, `go build ./...` (includes `examples/`) — `go test -race ./...` includes `TestAPISurface`, so an unreviewed surface change fails CI rather than just the changelog check
+
+## Gates and Escalation
+
+Gates are fixed or escalated, never bypassed (ADR-0010).
+
+| Gate | Where | Local command | When red |
+|---|---|---|---|
+| Build | CI `Build`, `swf-merge-compiles` | `go build ./... && go vet ./...` | Fix the code |
+| Tests (incl. `TestAPISurface`, `TestADRs`) | CI `Test` | `go test -race ./... -timeout 120s` | Fix the code or ADR; regenerate the golden file only for a deliberate, reviewed surface change |
+| Lint and format | CI `Lint` | `golangci-lint run`, `go fmt ./...` | Fix the code; a `//nolint` needs a reason comment |
+| Merged tree compiles | `swf-merge-compiles` | rebase on `main`, then build | Rebase and fix on the branch |
+| Stellar review | `stellar-review` | local stellar round | Fix blocker/critical/high/medium; defer low/nit to a tracked follow-up |
+
+- **Never merge over a red required check.** If it cannot be fixed in the change, stop and escalate to the human driver with the gate, the failure and the options
+- **Allow-lists and baselines only shrink.** Never add an entry, a `//nolint`, or a golden-file regeneration just to make a check pass
+- **Never apply an approval or exception label yourself**, even through the maintainer's account
+- **A blocked action is reported, not routed around.** When a permission prompt, classifier or hook denies an action, report it and wait; never retry it through another tool, a script or a subagent
+- **A new gate explains itself:** its failure message names the rule, the fix and the escalation (asserted by a test when the check is Go code, printed by a failure step when it is a CI step), and the same PR adds a row to the table above
+- **Recurring findings become rules:** a review finding seen at least 5 times across at least 3 PRs, with a general remedy, is proposed as a rule here or, better, as a lint or test
 
 ## Agent workflow
 

@@ -139,5 +139,7 @@ An ADR records the why and the shape of a decision, not the code.
 | [0006](./0006-the-v2beta1-user-agent-carries-a-v2beta1-segment.md) | The v2beta1 User-Agent carries a v2beta1 segment | accepted |
 | [0007](./0007-changelog-entries-are-changie-fragments.md) | Changelog entries are changie fragments | accepted |
 | [0008](./0008-v2beta1-surface-changes-are-expected-and-recorded-as-changed.md) | v2beta1 surface changes are expected and recorded as Changed | accepted |
+| [0009](./0009-pull-requests-follow-one-description-template.md) | Pull requests follow one description template | accepted |
+| [0010](./0010-gates-are-fixed-or-escalated-never-bypassed.md) | Gates are fixed or escalated, never bypassed | accepted |
 
 Add a row here in the same change that adds an ADR.
