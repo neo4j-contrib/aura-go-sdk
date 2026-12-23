@@ -48,7 +48,8 @@ var (
 type field struct {
 	name     string
 	required bool
-	list     *listRule // non-nil for a list key
+	list     *listRule   // non-nil for a list key
+	scalar   *scalarRule // the value rule of a scalar key, if it has one
 }
 
 // listRule is the rule shared by every list key: not empty when present,
@@ -95,15 +96,37 @@ var edgeList = &listRule{
 }
 
 var fields = []field{
-	{name: "type", required: true},
-	{name: "area", required: true},
-	{name: "date", required: true},
-	{name: "deciders", required: true},
-	{name: "name", required: true},
-	{name: "status", required: true},
+	{name: "type", required: true, scalar: &scalarRule{
+		func(_ *adr, v string) bool { return v == "adr" },
+		func(_ *adr, v string) string { return fmt.Sprintf("type must be 'adr', not %q", v) }}},
+	{name: "area", required: true, scalar: &scalarRule{
+		func(_ *adr, v string) bool { return slices.Contains(areas, v) },
+		func(_ *adr, v string) string {
+			return fmt.Sprintf("area %q must be one of %s", v, strings.Join(areas, ", "))
+		}}},
+	{name: "date", required: true, scalar: &scalarRule{
+		func(_ *adr, v string) bool { _, err := time.Parse(time.DateOnly, v); return err == nil },
+		func(_ *adr, v string) string { return fmt.Sprintf("date %q must be YYYY-MM-DD", v) }}},
+	{name: "deciders", required: true, scalar: &scalarRule{
+		func(_ *adr, v string) bool { return v != "" },
+		func(_ *adr, _ string) string {
+			return "deciders must name a role, e.g. 'aura-go-sdk maintainers'"
+		}}},
+	{name: "name", required: true, scalar: &scalarRule{
+		func(a *adr, v string) bool { return v == a.stem },
+		func(a *adr, v string) string {
+			return fmt.Sprintf("name %q must equal the file name without .md (%q)", v, a.stem)
+		}}},
+	{name: "status", required: true, scalar: &scalarRule{
+		func(_ *adr, v string) bool { return slices.Contains(statuses, v) },
+		func(_ *adr, v string) string {
+			return fmt.Sprintf("status %q must be one of %s", v, strings.Join(statuses, ", "))
+		}}},
 	{name: "status_note"},
 	{name: "tags", required: true, list: tagList},
-	{name: "title", required: true},
+	{name: "title", required: true, scalar: &scalarRule{
+		func(_ *adr, v string) bool { return v != "" },
+		func(_ *adr, _ string) string { return "title must state the decision in one line" }}},
 	{name: "REFERENCES", list: edgeList},
 	{name: "SUPERSEDES", list: edgeList},
 }
@@ -117,44 +140,11 @@ var (
 // laterReferences is the one section allowed after Consequences.
 const laterReferences = "Later references"
 
-// scalarRule checks the value of one scalar key when the key is present.
-// The key doubles as the rule id of its findings.
+// scalarRule checks the value of a scalar key when the key is present. The
+// key's name is the rule id of its findings.
 type scalarRule struct {
-	key string
 	ok  func(a *adr, v string) bool
 	msg func(a *adr, v string) string
-}
-
-var scalarRules = []scalarRule{
-	{"type",
-		func(_ *adr, v string) bool { return v == "adr" },
-		func(_ *adr, v string) string { return fmt.Sprintf("type must be 'adr', not %q", v) }},
-	{"area",
-		func(_ *adr, v string) bool { return slices.Contains(areas, v) },
-		func(_ *adr, v string) string {
-			return fmt.Sprintf("area %q must be one of %s", v, strings.Join(areas, ", "))
-		}},
-	{"date",
-		func(_ *adr, v string) bool { _, err := time.Parse(time.DateOnly, v); return err == nil },
-		func(_ *adr, v string) string { return fmt.Sprintf("date %q must be YYYY-MM-DD", v) }},
-	{"deciders",
-		func(_ *adr, v string) bool { return v != "" },
-		func(_ *adr, _ string) string {
-			return "deciders must name a role, e.g. 'aura-go-sdk maintainers'"
-		}},
-	{"name",
-		func(a *adr, v string) bool { return v == a.stem },
-		func(a *adr, v string) string {
-			return fmt.Sprintf("name %q must equal the file name without .md (%q)", v, a.stem)
-		}},
-	{"status",
-		func(_ *adr, v string) bool { return slices.Contains(statuses, v) },
-		func(_ *adr, v string) string {
-			return fmt.Sprintf("status %q must be one of %s", v, strings.Join(statuses, ", "))
-		}},
-	{"title",
-		func(_ *adr, v string) bool { return v != "" },
-		func(_ *adr, _ string) string { return "title must state the decision in one line" }},
 }
 
 type adr struct {
@@ -350,9 +340,11 @@ func (x adrCheck) checkKeys() {
 }
 
 func (x adrCheck) checkScalars() {
-	for _, r := range scalarRules {
-		if v, ok := x.a.scalars[r.key]; ok && !r.ok(x.a, v) {
-			x.add(r.key, "%s", r.msg(x.a, v))
+	for _, f := range fields {
+		if r := f.scalar; r != nil {
+			if v, ok := x.a.scalars[f.name]; ok && !r.ok(x.a, v) {
+				x.add(f.name, "%s", r.msg(x.a, v))
+			}
 		}
 	}
 	// The one cross-field rule.
