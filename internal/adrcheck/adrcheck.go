@@ -118,40 +118,41 @@ var (
 const laterReferences = "Later references"
 
 // scalarRule checks the value of one scalar key when the key is present.
+// The key doubles as the rule id of its findings.
 type scalarRule struct {
-	key, rule string
-	ok        func(a *adr, v string) bool
-	msg       func(a *adr, v string) string
+	key string
+	ok  func(a *adr, v string) bool
+	msg func(a *adr, v string) string
 }
 
 var scalarRules = []scalarRule{
-	{"type", "type",
+	{"type",
 		func(_ *adr, v string) bool { return v == "adr" },
 		func(_ *adr, v string) string { return fmt.Sprintf("type must be 'adr', not %q", v) }},
-	{"area", "area",
+	{"area",
 		func(_ *adr, v string) bool { return slices.Contains(areas, v) },
 		func(_ *adr, v string) string {
 			return fmt.Sprintf("area %q must be one of %s", v, strings.Join(areas, ", "))
 		}},
-	{"date", "date",
+	{"date",
 		func(_ *adr, v string) bool { _, err := time.Parse(time.DateOnly, v); return err == nil },
 		func(_ *adr, v string) string { return fmt.Sprintf("date %q must be YYYY-MM-DD", v) }},
-	{"deciders", "deciders",
+	{"deciders",
 		func(_ *adr, v string) bool { return v != "" },
 		func(_ *adr, _ string) string {
 			return "deciders must name a role, e.g. 'aura-go-sdk maintainers'"
 		}},
-	{"name", "name",
+	{"name",
 		func(a *adr, v string) bool { return v == a.stem },
 		func(a *adr, v string) string {
 			return fmt.Sprintf("name %q must equal the file name without .md (%q)", v, a.stem)
 		}},
-	{"status", "status",
+	{"status",
 		func(_ *adr, v string) bool { return slices.Contains(statuses, v) },
 		func(_ *adr, v string) string {
 			return fmt.Sprintf("status %q must be one of %s", v, strings.Join(statuses, ", "))
 		}},
-	{"title", "title",
+	{"title",
 		func(_ *adr, v string) bool { return v != "" },
 		func(_ *adr, _ string) string { return "title must state the decision in one line" }},
 }
@@ -257,14 +258,14 @@ func parse(file, number, raw string) (*adr, error) {
 		lines:   lines,
 		body:    lines[end+1:],
 	}
-	current := field{}
+	listKey := "" // the list key that '  - ' items belong to, if any
 	for _, l := range lines[1:end] {
 		switch {
 		case strings.HasPrefix(l, "  - "):
-			if current.list == nil {
+			if listKey == "" {
 				return nil, fmt.Errorf("list item %q is not under a list key (tags, REFERENCES, SUPERSEDES)", l)
 			}
-			a.lists[current.name] = append(a.lists[current.name], strings.TrimPrefix(l, "  - "))
+			a.lists[listKey] = append(a.lists[listKey], strings.TrimPrefix(l, "  - "))
 		case strings.Contains(l, ":"):
 			k, v, _ := strings.Cut(l, ":")
 			v = strings.TrimSpace(v)
@@ -272,14 +273,16 @@ func parse(file, number, raw string) (*adr, error) {
 				return nil, fmt.Errorf("key %q appears twice", k)
 			}
 			a.keys = append(a.keys, k)
-			current = lookupField(k) // an unknown key is reported by the key rules
-			if current.list != nil {
+			// An unknown key is kept as a scalar; checkKeys reports it.
+			listKey = ""
+			if f, known := lookupField(k); known && f.list != nil {
 				if v != "" {
 					return nil, fmt.Errorf("%s is a list: put each entry on its own '  - ' line", k)
 				}
-			} else {
-				a.scalars[k] = v
+				listKey = k
+				continue
 			}
+			a.scalars[k] = v
 		default:
 			return nil, fmt.Errorf("cannot read frontmatter line %q", l)
 		}
@@ -287,12 +290,12 @@ func parse(file, number, raw string) (*adr, error) {
 	return a, nil
 }
 
-// lookupField returns the field named k, or a zero field when k is unknown.
-func lookupField(k string) field {
+// lookupField returns the field named k, and false when k is unknown.
+func lookupField(k string) (field, bool) {
 	if i := fieldIndex(k); i >= 0 {
-		return fields[i]
+		return fields[i], true
 	}
-	return field{name: k}
+	return field{}, false
 }
 
 func fieldIndex(k string) int {
@@ -349,7 +352,7 @@ func (x adrCheck) checkKeys() {
 func (x adrCheck) checkScalars() {
 	for _, r := range scalarRules {
 		if v, ok := x.a.scalars[r.key]; ok && !r.ok(x.a, v) {
-			x.add(r.rule, "%s", r.msg(x.a, v))
+			x.add(r.key, "%s", r.msg(x.a, v))
 		}
 	}
 	// The one cross-field rule.
@@ -361,7 +364,8 @@ func (x adrCheck) checkScalars() {
 // checkLists applies each list key's rule and the supersede-status rule.
 // It returns the set of ADR stems the edge keys name.
 func (x adrCheck) checkLists() map[string]bool {
-	values := map[string][]string{} // list key to its well-formed values
+	edges := map[string]bool{}
+	var supersedes []string
 	for _, f := range fields {
 		r := f.list
 		if r == nil || !slices.Contains(x.a.keys, f.name) {
@@ -371,28 +375,28 @@ func (x adrCheck) checkLists() map[string]bool {
 		if len(entries) == 0 {
 			x.add(r.emptyRule, "%s", r.emptyMsg(f.name))
 		}
+		var values []string // the entries well-formed enough to sort
 		for _, e := range entries {
-			if v, keep := r.entry(x, f.name, e); keep {
-				values[f.name] = append(values[f.name], v)
+			v, keep := r.entry(x, f.name, e)
+			if !keep {
+				continue
 			}
-		}
-		if !sortedUnique(values[f.name]) {
-			x.add(r.orderRule, "%s", r.orderMsg(f.name))
-		}
-	}
-
-	edges := map[string]bool{}
-	for _, f := range fields {
-		if f.list != nil && f.list.edge {
-			for _, v := range values[f.name] {
+			values = append(values, v)
+			if r.edge {
 				edges[v] = true
 			}
+		}
+		if !sortedUnique(values) {
+			x.add(r.orderRule, "%s", r.orderMsg(f.name))
+		}
+		if f.name == "SUPERSEDES" {
+			supersedes = values
 		}
 	}
 
 	// A superseded ADR must say so. A target whose frontmatter could not be
 	// read has its own frontmatter finding, so it is skipped here.
-	for _, v := range values["SUPERSEDES"] {
+	for _, v := range supersedes {
 		if t, ok := x.parsed[v]; ok && t.scalars["status"] != "superseded" {
 			x.add("supersede-status", "this ADR supersedes %s, so set that ADR's status to superseded with a status_note", v)
 		}
