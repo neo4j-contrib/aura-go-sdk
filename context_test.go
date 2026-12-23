@@ -237,7 +237,6 @@ func TestConcurrentOperations_IndependentContexts(t *testing.T) {
 	results := make(chan result, len(tests))
 
 	for _, tt := range tests {
-		tt := tt
 		go func() {
 			mock := &mockAPIServiceWithDelay{
 				response: &api.Response{StatusCode: 200, Body: responseBody},

@@ -45,7 +45,7 @@ func newTestServiceWithToken(mock *testutil.MockHTTPService) *apiRequestService 
 }
 
 func tokenResponseBody(accessToken, tokenType string, expiresIn int64) []byte {
-	b, _ := json.Marshal(tokenResponse{ //nolint:gosec
+	b, _ := json.Marshal(tokenResponse{
 		AccessToken: accessToken,
 		TokenType:   tokenType,
 		ExpiresIn:   expiresIn,
@@ -887,7 +887,7 @@ func TestToken_ConcurrentRefresh_OnlyOneFetch(t *testing.T) {
 	for range goroutines {
 		go func() {
 			defer wg.Done()
-			svc.Get(context.Background(), "instances") //nolint:errcheck,gosec
+			svc.Get(context.Background(), "instances") //nolint:errcheck // only the outgoing request is under test
 		}()
 	}
 	wg.Wait()

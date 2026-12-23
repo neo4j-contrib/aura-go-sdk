@@ -97,7 +97,9 @@ scope, last option wins, no nested view layer), 0004 (body-first), 0006
 `organizations/{org}/projects/{project}/instances/{instance}/databases/{database}`,
 with `backups`, `users` and `invites` as leaves off that spine. Build paths with the
 helpers in `internal/utils/path_helpers.go` (`InstancesPath`, `SingleInstancePath`,
-`BackupsPath`, `ProjectUsersPath`, …); do **not** hand-concatenate.
+`BackupsPath`, `ProjectUsersPath`, …); do **not** hand-concatenate. A sub-path
+(e.g. `/pause`) gets its own helper (`InstanceResumePath`); `TestNoHandBuiltPaths`
+fails on a suffix appended to a helper, a `fmt.Sprintf` path or a path literal.
 
 **Shared scoping — `v2beta1/scope.go`.** A single unexported
 `requestScope{orgID, projectID, instanceID, databaseID, backupID, userID, inviteID}`
@@ -225,7 +227,7 @@ func (s *fooService) DoThing(ctx context.Context, req *DoThingRequest, opts ...S
 
 - Body-carrying ops take the body first, options trailing the variadic — `ctx, req, opts...`.
 - Validate only the field set in the table above for the operation; `utils.Validate` stops at the first missing/malformed id and returns its reworded (`With*`-aware) hint.
-- Path via the `internal/utils` helper; logging levels as in v1 (`DebugContext` reads, `InfoContext` mutations).
+- Path via the `internal/utils` helper (add one for a new sub-path; `TestNoHandBuiltPaths` enforces it); logging levels as in v1 (`DebugContext` reads, `InfoContext` mutations).
 
 ### Interface — `interfaces.go`, client wiring — `client.go`, tests, README, golden — exactly as the v1 steps 3–7, except the signature is `…, opts ...ScopeOption)` and any new client default is a `WithDefault*` Option writing to `o.config.defaultScope` (as `WithDefaultOrg/Project/Instance`).
 
@@ -406,8 +408,8 @@ Gates are fixed or escalated, never bypassed (ADR-0010).
 | Gate | Where | Local command | When red |
 |---|---|---|---|
 | Build | CI `Build`, `swf-merge-compiles` | `go build ./... && go vet ./...` | Fix the code |
-| Tests (incl. `TestAPISurface`, `TestADRs`) | CI `Test` | `go test -race ./... -timeout 120s` | Fix the code or ADR; regenerate the golden file only for a deliberate, reviewed surface change |
-| Lint and format | CI `Lint` | `golangci-lint run`, `go fmt ./...` | Fix the code; a `//nolint` needs a reason comment |
+| Tests (incl. `TestAPISurface`, `TestADRs`, `TestNoHandBuiltPaths`) | CI `Test` | `go test -race ./... -timeout 120s` | Fix the code or ADR; regenerate the golden file only for a deliberate, reviewed surface change |
+| Lint and format | CI `Lint` | `golangci-lint run`, `go fmt ./...` | Fix the code; a `//nolint` names its linter and a reason; exclusions live in `.golangci.yml` (ADR-0012) |
 | Merged tree compiles | `swf-merge-compiles` | rebase on `main`, then build | Rebase and fix on the branch |
 | Vulnerabilities | `Security` / govulncheck | `make vulncheck` (on the latest Go) | Upgrade the affected module; a stdlib finding needs a newer Go patch. No fixed version: escalate (ADR-0011) |
 | Dependency licences | `Security` / go-licenses | `make licenses` | Replace the dependency; a new licence on the allow-list is a maintainer decision |

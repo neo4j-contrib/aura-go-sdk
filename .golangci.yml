@@ -1,20 +1,71 @@
 # golangci-lint configuration (v2)
 # See https://golangci-lint.run/usage/configuration/
+#
+# The linter set and its exclusions are ADR-0012. Exclusions only shrink: a new
+# exclusion or //nolint needs a stated reason and a reviewed change (ADR-0010).
 
 version: "2"
 
 linters:
   default: none
   enable:
+    # Correctness
     - govet
     - errcheck
     - staticcheck
     - unused
-
-formatters:
-  enable:
-    - gofmt
+    - bodyclose     # every http.Response body is closed
+    - contextcheck  # contexts are passed down, not replaced
+    - noctx         # every HTTP request carries a context
+    - nilerr        # no "return nil" right after checking err != nil
+    - errorlint     # wrapped errors are inspected with errors.Is / errors.As
+    - exhaustive    # a switch over an enum names every case or has a default
+    - gosec
+    # API and documentation quality
+    - revive        # exported identifiers carry doc comments in godoc form
+    - errname       # error types end in Error, sentinels start with Err
+    - misspell
+    # Simplicity
+    - gocritic
+    - unconvert
+    - usestdlibvars
+    - copyloopvar
+    - intrange
+    # Hygiene
+    - forbidigo     # library code never prints; it logs through slog
+    - nolintlint    # every //nolint names its linter and gives a reason
+    - thelper
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: true
+    forbidigo:
+      forbid:
+        - pattern: ^(fmt\.Print.*|print|println)$
+          msg: library code logs through the client's *slog.Logger; it never prints
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: exported
+  exclusions:
+    generated: strict
+    presets:
+      - std-error-handling
+    rules:
+      # Examples are runnable programs for users: they print, and they exit
+      # from main with log.Fatal.
+      - path: ^examples/
+        linters: [forbidigo, gocritic, gosec, unconvert]
+      # Tests assert the concrete error type the SDK returns; errors.As
+      # would hide a regression that started wrapping it.
+      - path: _test\.go$
+        linters: [errorlint, gosec, forbidigo]
 
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt

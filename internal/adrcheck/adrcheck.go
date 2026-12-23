@@ -195,7 +195,7 @@ func CheckDir(dir string) ([]Finding, error) {
 		c.known[strings.TrimSuffix(name, ".md")] = true
 		byNumber[m[1]] = append(byNumber[m[1]], name)
 
-		data, err := os.ReadFile(filepath.Join(dir, name))
+		data, err := os.ReadFile(filepath.Join(dir, name)) //nolint:gosec // G304: reads ADR files listed from the directory being checked
 		if err != nil {
 			return nil, err
 		}

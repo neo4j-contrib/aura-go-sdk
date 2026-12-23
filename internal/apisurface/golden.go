@@ -17,14 +17,14 @@ func AssertGolden(t *testing.T, dir, goldenPath string) {
 	}
 
 	if os.Getenv("UPDATE_GOLDEN") != "" {
-		if err := os.WriteFile(goldenPath, []byte(got), 0o644); err != nil {
+		if err := os.WriteFile(goldenPath, []byte(got), 0o600); err != nil {
 			t.Fatalf("writing golden file %s: %v", goldenPath, err)
 		}
 		t.Logf("wrote golden file %s", goldenPath)
 		return
 	}
 
-	want, err := os.ReadFile(goldenPath)
+	want, err := os.ReadFile(goldenPath) //nolint:gosec // G304: the path is the test's own testdata file, not user input
 	if err != nil {
 		t.Fatalf("reading golden file %s (run with UPDATE_GOLDEN=1 to create it): %v", goldenPath, err)
 	}

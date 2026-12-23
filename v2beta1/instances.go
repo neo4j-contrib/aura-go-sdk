@@ -64,7 +64,7 @@ const (
 	InstanceStatusEncryptionKeyNotFound InstanceStatus = "encryption key not found"
 )
 
-// // GraphAnalyticsMode represents chosen mode for G.D.S
+// GraphAnalyticsMode represents the chosen mode for Graph Data Science (GDS).
 type GraphAnalyticsMode string
 
 // GraphAnalyticsType holds the type of graph analytics
@@ -143,8 +143,8 @@ type CreateInstanceRequest struct {
 	Region         string             `json:"region"`
 	Type           InstanceType       `json:"type"`
 	Memory         string             `json:"memory"`
-	MultiDatabase  bool               `json:"multi_database,omitempty"`  //Only if creating multiDB
-	GraphAnalytics GraphAnalyticsMode `json:"graph_analytics,omitempty"` //Only if enabling GDS
+	MultiDatabase  bool               `json:"multi_database,omitempty"`  // Only if creating multiDB
+	GraphAnalytics GraphAnalyticsMode `json:"graph_analytics,omitempty"` // Only if enabling GDS
 }
 
 // CreateInstanceData holds the response fields for a newly provisioned instance,
@@ -431,7 +431,7 @@ func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time
 
 	s.logger.DebugContext(ctx, "getting restore point", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID), slog.String("latest_before", latestBefore.Format(time.RFC3339)))
 
-	path := utils.SingleInstancePath(sc.orgID, sc.projectID, sc.instanceID) + "/restore-point"
+	path := utils.InstanceRestorePointPath(sc.orgID, sc.projectID, sc.instanceID)
 	query := "?latest_before=" + latestBefore.Format(time.RFC3339)
 	fullPath := path + query
 
@@ -468,7 +468,7 @@ func (s *instanceService) Resume(ctx context.Context, opts ...ScopeOption) (*Get
 
 	s.logger.InfoContext(ctx, "resuming instance", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
 
-	path := utils.SingleInstancePath(sc.orgID, sc.projectID, sc.instanceID) + "/resume"
+	path := utils.InstanceResumePath(sc.orgID, sc.projectID, sc.instanceID)
 
 	resp, err := s.api.Post(ctx, path, "")
 	if err != nil {

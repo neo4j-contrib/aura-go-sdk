@@ -3,7 +3,6 @@ package v2beta1
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -86,7 +85,7 @@ func (s *organizationService) Get(ctx context.Context, opts ...ScopeOption) (*Ge
 
 	s.logger.DebugContext(ctx, "getting organization details", slog.String("orgID", sc.orgID))
 
-	path := fmt.Sprintf("organizations/%s", sc.orgID)
+	path := utils.SingleOrgPath(sc.orgID)
 
 	resp, err := s.api.Get(ctx, path)
 	if err != nil {

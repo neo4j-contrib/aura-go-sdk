@@ -297,7 +297,7 @@ func TestCheckDate_EdgeCases(t *testing.T) {
 
 // BenchmarkBase64Encode benchmarks base64 encoding
 func BenchmarkBase64Encode(b *testing.B) {
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_ = Base64Encode("client-id", "client-secret")
 	}
 }
@@ -312,7 +312,7 @@ func BenchmarkUnmarshal(b *testing.B) {
 	jsonData := []byte(`{"name":"test","value":42}`)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_, _ = Unmarshal[SimpleStruct](jsonData)
 	}
 }
@@ -327,7 +327,7 @@ func BenchmarkMarshall(b *testing.B) {
 	data := SimpleStruct{Name: "test", Value: 42}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_, _ = Marshal(data)
 	}
 }
@@ -337,7 +337,7 @@ func BenchmarkCheckDate(b *testing.B) {
 	date := "2024-01-15"
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_ = CheckDate(date)
 	}
 }

@@ -128,7 +128,7 @@ func (p *prometheusService) parsePrometheusMetrics(data []byte) (*PrometheusMetr
 	reader := bytes.NewReader(data)
 	var parser expfmt.TextParser
 	metricFamilies, err := parser.TextToMetricFamilies(reader)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("failed to parse Prometheus metrics: %w", err)
 	}
 
@@ -162,7 +162,7 @@ func (p *prometheusService) parsePrometheusMetrics(data []byte) (*PrometheusMetr
 				if m.Summary != nil && m.Summary.SampleSum != nil {
 					metric.Value = *m.Summary.SampleSum
 				}
-			case dto.MetricType_HISTOGRAM:
+			case dto.MetricType_HISTOGRAM, dto.MetricType_GAUGE_HISTOGRAM:
 				if m.Histogram != nil && m.Histogram.SampleSum != nil {
 					metric.Value = *m.Histogram.SampleSum
 				}
