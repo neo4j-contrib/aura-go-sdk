@@ -6,12 +6,13 @@
 package adrcheck
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 )
@@ -42,16 +43,30 @@ var (
 	trackerRE = regexp.MustCompile(`\b(ASDK|DEVSURF)-[0-9]+\b|linear\.app`)
 )
 
-// keyOrder is the canonical frontmatter key order. Optional keys may be
-// absent, but present keys must appear in this order.
-var keyOrder = []string{
-	"type", "area", "date", "deciders", "name", "status", "status_note",
-	"tags", "title", "REFERENCES", "SUPERSEDES",
+// field describes one frontmatter key. The order of fields is the canonical
+// key order: optional keys may be absent, but present keys follow it.
+type field struct {
+	name     string
+	list     bool
+	required bool
 }
 
-var requiredKeys = []string{"type", "area", "date", "deciders", "name", "status", "tags", "title"}
+var fields = []field{
+	{name: "type", required: true},
+	{name: "area", required: true},
+	{name: "date", required: true},
+	{name: "deciders", required: true},
+	{name: "name", required: true},
+	{name: "status", required: true},
+	{name: "status_note"},
+	{name: "tags", list: true, required: true},
+	{name: "title", required: true},
+	{name: "REFERENCES", list: true},
+	{name: "SUPERSEDES", list: true},
+}
 
-var listKeys = map[string]bool{"tags": true, "REFERENCES": true, "SUPERSEDES": true}
+// edgeKeys are the list keys whose entries point at other ADRs.
+var edgeKeys = []string{"REFERENCES", "SUPERSEDES"}
 
 var (
 	areas    = []string{"process", "sdk", "v1", "v2beta1"}
@@ -62,6 +77,45 @@ var (
 // laterReferences is the one section allowed after Consequences.
 const laterReferences = "Later references"
 
+// scalarRule checks the value of one scalar key when the key is present.
+type scalarRule struct {
+	key, rule string
+	ok        func(a *adr, v string) bool
+	msg       func(a *adr, v string) string
+}
+
+var scalarRules = []scalarRule{
+	{"type", "type",
+		func(_ *adr, v string) bool { return v == "adr" },
+		func(_ *adr, v string) string { return fmt.Sprintf("type must be 'adr', not %q", v) }},
+	{"area", "area",
+		func(_ *adr, v string) bool { return slices.Contains(areas, v) },
+		func(_ *adr, v string) string {
+			return fmt.Sprintf("area %q must be one of %s", v, strings.Join(areas, ", "))
+		}},
+	{"date", "date",
+		func(_ *adr, v string) bool { _, err := time.Parse(time.DateOnly, v); return err == nil },
+		func(_ *adr, v string) string { return fmt.Sprintf("date %q must be YYYY-MM-DD", v) }},
+	{"deciders", "deciders",
+		func(_ *adr, v string) bool { return v != "" },
+		func(_ *adr, _ string) string {
+			return "deciders must name a role, e.g. 'aura-go-sdk maintainers'"
+		}},
+	{"name", "name",
+		func(a *adr, v string) bool { return v == a.stem },
+		func(a *adr, v string) string {
+			return fmt.Sprintf("name %q must equal the file name without .md (%q)", v, a.stem)
+		}},
+	{"status", "status",
+		func(_ *adr, v string) bool { return slices.Contains(statuses, v) },
+		func(_ *adr, v string) string {
+			return fmt.Sprintf("status %q must be one of %s", v, strings.Join(statuses, ", "))
+		}},
+	{"title", "title",
+		func(_ *adr, v string) bool { return v != "" },
+		func(_ *adr, _ string) string { return "title must state the decision in one line" }},
+}
+
 type adr struct {
 	file    string
 	number  string
@@ -69,9 +123,19 @@ type adr struct {
 	keys    []string            // frontmatter keys in file order
 	scalars map[string]string   // scalar values
 	lists   map[string][]string // list values
-	body    []string            // lines after the frontmatter
-	lines   int
-	raw     string
+	lines   []string            // every line of the file
+	body    []string            // the lines after the frontmatter
+}
+
+// checker holds the directory-wide state shared by every per-file rule.
+type checker struct {
+	known    map[string]bool // stems of every well-named ADR file, parsed or not
+	parsed   map[string]*adr // stems of the ADRs whose frontmatter could be read
+	findings []Finding
+}
+
+func (c *checker) report(file, rule, format string, args ...any) {
+	c.findings = append(c.findings, Finding{File: file, Rule: rule, Msg: fmt.Sprintf(format, args...)})
 }
 
 // CheckDir checks every ADR in dir and returns the findings, sorted by file.
@@ -82,13 +146,9 @@ func CheckDir(dir string) ([]Finding, error) {
 		return nil, err
 	}
 
-	var findings []Finding
-	add := func(file, rule, format string, args ...any) {
-		findings = append(findings, Finding{File: file, Rule: rule, Msg: fmt.Sprintf(format, args...)})
-	}
-
-	adrs := map[string]*adr{} // by stem
+	c := &checker{known: map[string]bool{}, parsed: map[string]*adr{}}
 	byNumber := map[string][]string{}
+	numbers := map[string]string{} // file name to number
 	for _, e := range entries {
 		name := e.Name()
 		if e.IsDir() || nonADRFiles[name] {
@@ -96,54 +156,58 @@ func CheckDir(dir string) ([]Finding, error) {
 		}
 		m := fileNameRE.FindStringSubmatch(name)
 		if m == nil {
-			add(name, "file-name", "name the file NNNN-short-kebab-slug.md (four digits, lower-case kebab slug)")
+			c.report(name, "file-name", "name the file NNNN-short-kebab-slug.md (four digits, lower-case kebab slug)")
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			return nil, err
-		}
-		a, perr := parse(name, m[1], string(data))
-		if perr != "" {
-			add(name, "frontmatter", "%s", perr)
-			continue
-		}
-		adrs[a.stem] = a
-		byNumber[a.number] = append(byNumber[a.number], name)
+		// Index every well-named file before parsing, so a file with broken
+		// frontmatter still resolves as a link or edge target for the others.
+		c.known[strings.TrimSuffix(name, ".md")] = true
+		byNumber[m[1]] = append(byNumber[m[1]], name)
+		numbers[name] = m[1]
 	}
 
 	for num, files := range byNumber {
 		if len(files) > 1 {
-			sort.Strings(files)
+			slices.Sort(files)
 			for _, f := range files {
-				add(f, "duplicate-number", "number %s is used by %s; the later PR renumbers its ADR to the next free number", num, strings.Join(files, ", "))
+				c.report(f, "duplicate-number", "number %s is used by %s; the later PR renumbers its ADR to the next free number", num, strings.Join(files, ", "))
 			}
 		}
 	}
 
-	for _, a := range adrs {
-		checkOne(a, adrs, add)
+	for name, number := range numbers {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return nil, err
+		}
+		a, err := parse(name, number, string(data))
+		if err != nil {
+			c.report(name, "frontmatter", "%s", err)
+			continue
+		}
+		c.parsed[a.stem] = a
 	}
 
-	sort.SliceStable(findings, func(i, j int) bool {
-		if findings[i].File != findings[j].File {
-			return findings[i].File < findings[j].File
-		}
-		return findings[i].Rule < findings[j].Rule
+	for _, a := range c.parsed {
+		adrCheck{c, a}.run()
+	}
+
+	slices.SortStableFunc(c.findings, func(x, y Finding) int {
+		return cmp.Or(cmp.Compare(x.File, y.File), cmp.Compare(x.Rule, y.Rule))
 	})
-	return findings, nil
+	return c.findings, nil
 }
 
-// parse splits the frontmatter from the body. It returns a non-empty
-// message when the frontmatter cannot be read at all.
-func parse(file, number, raw string) (*adr, string) {
+// parse splits the frontmatter from the body. It returns an error when the
+// frontmatter cannot be read at all.
+func parse(file, number, raw string) (*adr, error) {
 	lines := strings.Split(strings.TrimRight(raw, "\n"), "\n")
-	if len(lines) == 0 || lines[0] != "---" {
-		return nil, "the file must start with a '---' YAML frontmatter block"
+	if lines[0] != "---" {
+		return nil, errors.New("the file must start with a '---' YAML frontmatter block")
 	}
 	end := slices.Index(lines[1:], "---")
 	if end < 0 {
-		return nil, "the frontmatter block is not closed with '---'"
+		return nil, errors.New("the frontmatter block is not closed with '---'")
 	}
 	end++ // index into lines
 
@@ -153,156 +217,177 @@ func parse(file, number, raw string) (*adr, string) {
 		stem:    strings.TrimSuffix(file, ".md"),
 		scalars: map[string]string{},
 		lists:   map[string][]string{},
+		lines:   lines,
 		body:    lines[end+1:],
-		lines:   len(lines),
-		raw:     raw,
 	}
-	current := ""
+	current := field{}
 	for _, l := range lines[1:end] {
 		switch {
 		case strings.HasPrefix(l, "  - "):
-			if current == "" || !listKeys[current] {
-				return nil, fmt.Sprintf("list item %q is not under a list key (tags, REFERENCES, SUPERSEDES)", l)
+			if !current.list {
+				return nil, fmt.Errorf("list item %q is not under a list key (tags, REFERENCES, SUPERSEDES)", l)
 			}
-			a.lists[current] = append(a.lists[current], strings.TrimPrefix(l, "  - "))
+			a.lists[current.name] = append(a.lists[current.name], strings.TrimPrefix(l, "  - "))
 		case strings.Contains(l, ":"):
 			k, v, _ := strings.Cut(l, ":")
 			v = strings.TrimSpace(v)
 			if slices.Contains(a.keys, k) {
-				return nil, fmt.Sprintf("key %q appears twice", k)
+				return nil, fmt.Errorf("key %q appears twice", k)
 			}
 			a.keys = append(a.keys, k)
-			current = k
-			if listKeys[k] {
+			current = lookupField(k) // an unknown key is reported by the key rules
+			if current.list {
 				if v != "" {
-					return nil, fmt.Sprintf("%s is a list: put each entry on its own '  - ' line", k)
+					return nil, fmt.Errorf("%s is a list: put each entry on its own '  - ' line", k)
 				}
 			} else {
 				a.scalars[k] = v
 			}
 		default:
-			return nil, fmt.Sprintf("cannot read frontmatter line %q", l)
+			return nil, fmt.Errorf("cannot read frontmatter line %q", l)
 		}
 	}
-	return a, ""
+	return a, nil
 }
 
-func checkOne(a *adr, all map[string]*adr, add func(file, rule, format string, args ...any)) {
-	f := a.file
+// lookupField returns the field named k, or a zero field when k is unknown.
+func lookupField(k string) field {
+	if i := fieldIndex(k); i >= 0 {
+		return fields[i]
+	}
+	return field{name: k}
+}
 
-	// Keys: known, required, in canonical order.
+func fieldIndex(k string) int {
+	return slices.IndexFunc(fields, func(f field) bool { return f.name == k })
+}
+
+func fieldNames() string {
+	names := make([]string, len(fields))
+	for i, f := range fields {
+		names[i] = f.name
+	}
+	return strings.Join(names, ", ")
+}
+
+// adrCheck runs the per-file rules for one parsed ADR.
+type adrCheck struct {
+	*checker
+	a *adr
+}
+
+func (x adrCheck) add(rule, format string, args ...any) {
+	x.report(x.a.file, rule, format, args...)
+}
+
+func (x adrCheck) run() {
+	x.checkKeys()
+	x.checkScalars()
+	x.checkTags()
+	edges := x.checkEdges()
+	x.checkBody(edges)
+	x.checkWholeFile()
+}
+
+// checkKeys: every key known, every required key present, canonical order.
+func (x adrCheck) checkKeys() {
 	pos := -1
-	for _, k := range a.keys {
-		i := slices.Index(keyOrder, k)
+	for _, k := range x.a.keys {
+		i := fieldIndex(k)
 		if i < 0 {
-			add(f, "frontmatter-key", "unknown key %q; allowed keys are %s", k, strings.Join(keyOrder, ", "))
+			x.add("frontmatter-key", "unknown key %q; allowed keys are %s", k, fieldNames())
 			continue
 		}
 		if i < pos {
-			add(f, "frontmatter-order", "key %q is out of order; the order is %s", k, strings.Join(keyOrder, ", "))
+			x.add("frontmatter-order", "key %q is out of order; the order is %s", k, fieldNames())
 		}
 		pos = max(pos, i)
 	}
-	for _, k := range requiredKeys {
-		if !slices.Contains(a.keys, k) {
-			add(f, "frontmatter-missing", "required key %q is missing", k)
+	for _, f := range fields {
+		if f.required && !slices.Contains(x.a.keys, f.name) {
+			x.add("frontmatter-missing", "required key %q is missing", f.name)
 		}
 	}
+}
 
-	// Scalar values.
-	if v, ok := a.scalars["type"]; ok && v != "adr" {
-		add(f, "type", "type must be 'adr', not %q", v)
-	}
-	if v, ok := a.scalars["area"]; ok && !slices.Contains(areas, v) {
-		add(f, "area", "area %q must be one of %s", v, strings.Join(areas, ", "))
-	}
-	if v, ok := a.scalars["date"]; ok {
-		if _, err := time.Parse(time.DateOnly, v); err != nil {
-			add(f, "date", "date %q must be YYYY-MM-DD", v)
+func (x adrCheck) checkScalars() {
+	for _, r := range scalarRules {
+		if v, ok := x.a.scalars[r.key]; ok && !r.ok(x.a, v) {
+			x.add(r.rule, "%s", r.msg(x.a, v))
 		}
 	}
-	if v, ok := a.scalars["deciders"]; ok && v == "" {
-		add(f, "deciders", "deciders must name a role, e.g. 'aura-go-sdk maintainers'")
+	// The one cross-field rule.
+	if x.a.scalars["status"] == "superseded" && x.a.scalars["status_note"] == "" {
+		x.add("status-note", "a superseded ADR needs a status_note naming the ADR that replaced it")
 	}
-	if v, ok := a.scalars["name"]; ok && v != a.stem {
-		add(f, "name", "name %q must equal the file name without .md (%q)", v, a.stem)
-	}
-	status := a.scalars["status"]
-	if _, ok := a.scalars["status"]; ok && !slices.Contains(statuses, status) {
-		add(f, "status", "status %q must be one of %s", status, strings.Join(statuses, ", "))
-	}
-	if status == "superseded" && a.scalars["status_note"] == "" {
-		add(f, "status-note", "a superseded ADR needs a status_note naming the ADR that replaced it")
-	}
-	if _, ok := a.scalars["title"]; ok && a.scalars["title"] == "" {
-		add(f, "title", "title must state the decision in one line")
-	}
+}
 
-	// Tags: present, kebab-case, sorted, unique.
-	if slices.Contains(a.keys, "tags") {
-		tags := a.lists["tags"]
-		if len(tags) == 0 {
-			add(f, "tags", "give at least one tag")
-		}
-		for _, t := range tags {
-			if !kebabRE.MatchString(t) {
-				add(f, "tags", "tag %q must be lower-case kebab-case", t)
-			}
-		}
-		if !slices.IsSorted(tags) || len(slices.Compact(slices.Clone(tags))) != len(tags) {
-			add(f, "tags", "sort the tags and remove duplicates")
+// checkTags: present, kebab-case, sorted, unique.
+func (x adrCheck) checkTags() {
+	if !slices.Contains(x.a.keys, "tags") {
+		return // reported by frontmatter-missing
+	}
+	tags := x.a.lists["tags"]
+	if len(tags) == 0 {
+		x.add("tags", "give at least one tag")
+	}
+	for _, t := range tags {
+		if !kebabRE.MatchString(t) {
+			x.add("tags", "tag %q must be lower-case kebab-case", t)
 		}
 	}
+	if !sortedUnique(tags) {
+		x.add("tags", "sort the tags and remove duplicates")
+	}
+}
 
-	// Edges: format, sorted, unique, target exists.
+// checkEdges checks REFERENCES and SUPERSEDES: not empty when present, each
+// entry well-formed and naming an ADR, entries sorted and unique. It returns
+// the set of ADR stems the edges name.
+func (x adrCheck) checkEdges() map[string]bool {
 	edges := map[string]bool{}
-	for _, key := range []string{"REFERENCES", "SUPERSEDES"} {
+	for _, key := range edgeKeys {
+		entries := x.a.lists[key]
+		if len(entries) == 0 && slices.Contains(x.a.keys, key) {
+			x.add("edge-format", "%s is empty: remove the key", key)
+		}
 		var targets []string
-		for _, e := range a.lists[key] {
+		for _, e := range entries {
 			m := edgeRE.FindStringSubmatch(e)
 			if m == nil {
-				add(f, "edge-format", "%s entry %s must be written \"[[adr/NNNN-slug]]\" in double quotes", key, e)
+				x.add("edge-format", "%s entry %s must be written \"[[adr/NNNN-slug]]\" in double quotes", key, e)
 				continue
 			}
 			targets = append(targets, m[1])
 			edges[m[1]] = true
-			target, ok := all[m[1]]
-			switch {
-			case !ok:
-				add(f, "edge-target", "%s names %s, which is not an ADR in docs/adr", key, m[1])
-			case key == "SUPERSEDES" && target.scalars["status"] != "superseded":
-				add(f, "supersede-status", "this ADR supersedes %s, so set that ADR's status to superseded with a status_note", m[1])
+			if !x.known[m[1]] {
+				x.add("edge-target", "%s names %s, which is not an ADR in docs/adr", key, m[1])
 			}
 		}
-		if !slices.IsSorted(targets) || len(slices.Compact(slices.Clone(targets))) != len(targets) {
-			add(f, "edge-order", "sort the %s entries by number and remove duplicates", key)
+		if !sortedUnique(targets) {
+			x.add("edge-order", "sort the %s entries by number and remove duplicates", key)
 		}
 	}
-	if len(a.lists["REFERENCES"]) == 0 && slices.Contains(a.keys, "REFERENCES") {
-		add(f, "edge-format", "REFERENCES is empty: remove the key")
-	}
-	if len(a.lists["SUPERSEDES"]) == 0 && slices.Contains(a.keys, "SUPERSEDES") {
-		add(f, "edge-format", "SUPERSEDES is empty: remove the key")
-	}
 
-	// Body: heading, sections, links.
-	checkBody(a, all, edges, add)
-
-	if a.lines > MaxLines {
-		add(f, "length", "the ADR is %d lines; the limit is %d (target 80): cut detail, do not split the decision", a.lines, MaxLines)
-	}
-	for i, l := range strings.Split(a.raw, "\n") {
-		if m := trackerRE.FindString(l); m != "" {
-			add(f, "public-record", "line %d carries the tracker reference %q; ADRs are public records, describe the problem instead", i+1, m)
+	// A superseded ADR must say so. A target whose frontmatter could not be
+	// read is skipped here; it carries its own frontmatter finding.
+	for _, e := range x.a.lists["SUPERSEDES"] {
+		m := edgeRE.FindStringSubmatch(e)
+		if m == nil {
+			continue
+		}
+		if t, ok := x.parsed[m[1]]; ok && t.scalars["status"] != "superseded" {
+			x.add("supersede-status", "this ADR supersedes %s, so set that ADR's status to superseded with a status_note", m[1])
 		}
 	}
+	return edges
 }
 
-func checkBody(a *adr, all map[string]*adr, edges map[string]bool, add func(file, rule, format string, args ...any)) {
-	f := a.file
+// checkBody checks the heading, the sections and the links to other ADRs.
+func (x adrCheck) checkBody(edges map[string]bool) {
 	var h1s, h2s []string
 	inFence := false
-	for _, l := range a.body {
+	for _, l := range x.a.body {
 		if strings.HasPrefix(l, "```") {
 			inFence = !inFence
 			continue
@@ -317,17 +402,18 @@ func checkBody(a *adr, all map[string]*adr, edges map[string]bool, add func(file
 			h2s = append(h2s, strings.TrimPrefix(l, "## "))
 		}
 		for _, m := range bodyLinkRE.FindAllStringSubmatch(l, -1) {
-			if _, ok := all[m[1]]; !ok {
-				add(f, "link-target", "the body links to %s, which is not an ADR in docs/adr", m[1])
-			} else if !edges[m[1]] {
-				add(f, "link-edge", "the body cites %s: add \"[[adr/%s]]\" under REFERENCES (or SUPERSEDES)", m[1], m[1])
+			switch {
+			case !x.known[m[1]]:
+				x.add("link-target", "the body links to %s, which is not an ADR in docs/adr", m[1])
+			case !edges[m[1]]:
+				x.add("link-edge", "the body cites %s: add \"[[adr/%s]]\" under REFERENCES (or SUPERSEDES)", m[1], m[1])
 			}
 		}
 	}
 
-	want := fmt.Sprintf("ADR-%s: %s", a.number, a.scalars["title"])
+	want := fmt.Sprintf("ADR-%s: %s", x.a.number, x.a.scalars["title"])
 	if len(h1s) != 1 || h1s[0] != want {
-		add(f, "heading", "the body needs exactly one level-one heading, '# %s'", want)
+		x.add("heading", "the body needs exactly one level-one heading, '# %s'", want)
 	}
 
 	got := h2s
@@ -335,9 +421,27 @@ func checkBody(a *adr, all map[string]*adr, edges map[string]bool, add func(file
 		got = got[:n-1]
 	}
 	if !slices.Equal(got, sections) {
-		add(f, "sections", "the level-two headings must be %s, in that order (plus an optional final '## %s'); found %s",
+		x.add("sections", "the level-two headings must be %s, in that order (plus an optional final '## %s'); found %s",
 			quoteAll(sections), laterReferences, quoteAll(h2s))
 	}
+}
+
+// checkWholeFile applies the rules that scan every line: length and the
+// public-record rule.
+func (x adrCheck) checkWholeFile() {
+	if n := len(x.a.lines); n > MaxLines {
+		x.add("length", "the ADR is %d lines; the limit is %d (target 80): cut detail, do not split the decision", n, MaxLines)
+	}
+	for i, l := range x.a.lines {
+		if m := trackerRE.FindString(l); m != "" {
+			x.add("public-record", "line %d carries the tracker reference %q; ADRs are public records, describe the problem instead", i+1, m)
+		}
+	}
+}
+
+// sortedUnique reports whether ss is sorted with no repeated entry.
+func sortedUnique(ss []string) bool {
+	return slices.IsSorted(ss) && len(slices.Compact(slices.Clone(ss))) == len(ss)
 }
 
 func quoteAll(ss []string) string {

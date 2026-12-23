@@ -3,6 +3,7 @@ package adrcheck
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -176,12 +177,9 @@ func TestCheckDir_Rules(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, f := range findings {
-				if f.Rule == tt.rule {
-					return
-				}
+			if !slices.ContainsFunc(findings, func(f Finding) bool { return f.Rule == tt.rule }) {
+				t.Errorf("expected a %q finding, got %v", tt.rule, findings)
 			}
-			t.Errorf("expected a %q finding, got %v", tt.rule, findings)
 		})
 	}
 }
@@ -202,5 +200,21 @@ func TestCheckDir_LaterReferencesAllowed(t *testing.T) {
 	}
 	for _, f := range findings {
 		t.Errorf("unexpected finding: %s", f)
+	}
+}
+
+// A file with unreadable frontmatter is reported once, for itself, and still
+// resolves as an edge target for the ADRs that cite it.
+func TestCheckDir_MalformedTargetStillResolves(t *testing.T) {
+	findings, err := CheckDir(writeDir(t, map[string]string{
+		"0001-first-decision.md":  "no frontmatter here\n",
+		"0002-second-decision.md": goodB,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Finding{{File: "0001-first-decision.md", Rule: "frontmatter"}}
+	if len(findings) != 1 || findings[0].File != want[0].File || findings[0].Rule != want[0].Rule {
+		t.Errorf("got %v, want only %v", findings, want)
 	}
 }
