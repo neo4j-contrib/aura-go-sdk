@@ -132,6 +132,17 @@ for _, project := range projects.Data {
 }
 ```
 
+### Delete a Project
+
+```go
+ctx := context.Background()
+
+err := client.Projects.Delete(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+```
+
 ## v2beta1 Instance Operations
 
 ### List Instances

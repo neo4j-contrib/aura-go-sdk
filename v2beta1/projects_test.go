@@ -752,7 +752,9 @@ func TestProjectService_Delete_Success(t *testing.T) {
 	mock := &mockAPIService{
 		response: &api.Response{StatusCode: 202, Body: []byte{}},
 	}
-	service := createTestProjectService(mock)
+	// Call through the interface, as client.Projects does: this stops compiling
+	// if Delete is dropped from ProjectService again.
+	var service ProjectService = createTestProjectService(mock)
 	err := service.Delete(context.Background(), WithOrg(orgID), WithProject(projectID))
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
