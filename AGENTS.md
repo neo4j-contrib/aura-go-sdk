@@ -417,6 +417,7 @@ Gates are fixed or escalated, never bypassed (ADR-0010).
 | Vulnerabilities | `Security` / govulncheck | `make vulncheck` (on the latest Go) | Upgrade the affected module; a stdlib finding needs a newer Go patch. No fixed version: escalate (ADR-0011) |
 | Dependency licences | `Security` / go-licenses | `make licenses` | Replace the dependency; a new licence on the allow-list is a maintainer decision |
 | Secrets | `Security` / gitleaks | `make secrets` | Rotate the secret, then remove it from the branch; a secret on `main` goes to a maintainer |
+| Fuzzing (weekly, not a PR gate) | `Fuzz` | `go test ./internal/utils -run ^$ -fuzz FuzzValidate -fuzztime 1m` | Commit the failing input under `testdata/fuzz/<Target>/` as a seed and fix the code (ADR-0014) |
 | Stellar review | `stellar-review` | local stellar round | Fix blocker/critical/high/medium; defer low/nit to a tracked follow-up |
 
 - **Never merge over a red required check.** If it cannot be fixed in the change, stop and escalate to the human driver with the gate, the failure and the options

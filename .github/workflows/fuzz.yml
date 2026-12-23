@@ -1,0 +1,55 @@
+# Weekly fuzzing (ADR-0014). The seed corpus already runs with every go test;
+# this lane explores beyond it. It is scheduled, not a pull-request gate.
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "41 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: Time per target (Go duration)
+        default: 5m
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: ./internal/utils
+            target: FuzzValidate
+          - package: ./internal/api
+            target: FuzzParseError
+    env:
+      FUZZTIME: ${{ inputs.fuzztime || '5m' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Fuzz
+        run: go test "${{ matrix.package }}" -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime "$FUZZTIME"
+      - name: Upload failing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: "**/testdata/fuzz/${{ matrix.target }}/*"
+          if-no-files-found: ignore
+      - name: Explain failure
+        if: failure()
+        run: |
+          echo "::error title=fuzz::${{ matrix.target }} found an input that breaks its property."
+          echo "Rule: fuzz properties hold for every input (ADR-0014)."
+          echo "Fix: download the fuzz-${{ matrix.target }} artifact, add the file under testdata/fuzz/${{ matrix.target }}/"
+          echo "     in ${{ matrix.package }} so it runs as a regression seed, and fix the code."
+          echo "Escalate: if the property itself is wrong, change it in a reviewed PR that says why; never delete the seed (ADR-0010)."
