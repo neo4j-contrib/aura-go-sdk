@@ -52,7 +52,7 @@ jq -r '"Mutants: \(.mutants_total)  killed: \(.mutants_killed)  lived: \(.mutant
 status=0
 if [ -n "$new" ]; then
   echo "New surviving mutants (no test notices these changes):"
-  printf '  %s\n' $new
+  printf '%s\n' "$new" | sed 's/^/  /'
   echo "Rule: no new surviving mutant in shipped code (ADR-0016)."
   echo "Fix: add or tighten a test so the mutant is killed (gremlins unleash --mutant <id> reruns one)."
   echo "Escalate: an equivalent mutant (no behaviour can tell it apart) is listed only in a reviewed PR that"
@@ -61,7 +61,7 @@ if [ -n "$new" ]; then
 fi
 if [ -n "$gone" ]; then
   echo "Listed survivors that are now killed or gone; delete their lines from $LIST:"
-  printf '  %s\n' $gone
+  printf '%s\n' "$gone" | sed 's/^/  /'
   echo "Rule: the known-survivors list only shrinks and never goes stale (ADR-0016)."
   status=1
 fi
