@@ -1,0 +1,113 @@
+# API compatibility (ADR-0015). Compares the exported API of each package
+# with the pull request's base using apidiff.
+#
+# - aura (v1 root): an incompatible change fails unless a maintainer applied
+#   the api-break-approved label after the last push. A push removes the label.
+# - v2beta1: changes are expected (ADR-0008); they are reported in the job
+#   summary, and a warning is raised when no changie fragment accompanies them.
+name: API compatibility
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write # remove a stale api-break-approved label on push
+
+concurrency:
+  group: api-compat-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  APIDIFF_VERSION: v0.0.0-20261221221335-b60be12c2001
+  MODULE: github.com/neo4j-contrib/aura-go-sdk
+  LABEL: api-break-approved
+
+jobs:
+  apidiff:
+    name: apidiff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Install apidiff
+        run: go install "golang.org/x/exp/cmd/apidiff@${APIDIFF_VERSION}"
+
+      - name: Export base API
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/base"
+          apidiff -w "$RUNNER_TEMP/v1.exp" "$MODULE"
+          apidiff -w "$RUNNER_TEMP/v2beta1.exp" "$MODULE/v2beta1"
+
+      - name: Compare
+        id: compare
+        run: |
+          apidiff -incompatible "$RUNNER_TEMP/v1.exp" "$MODULE" > "$RUNNER_TEMP/v1.txt"
+          apidiff "$RUNNER_TEMP/v2beta1.exp" "$MODULE/v2beta1" > "$RUNNER_TEMP/v2beta1.txt"
+          {
+            echo "## API compatibility"
+            echo "### aura (v1): incompatible changes"
+            if [ -s "$RUNNER_TEMP/v1.txt" ]; then echo '```'; cat "$RUNNER_TEMP/v1.txt"; echo '```'; else echo "None."; fi
+            echo "### v2beta1: all changes (expected in a beta, ADR-0008)"
+            if [ -s "$RUNNER_TEMP/v2beta1.txt" ]; then echo '```'; cat "$RUNNER_TEMP/v2beta1.txt"; echo '```'; else echo "None."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "v1_break=$([ -s "$RUNNER_TEMP/v1.txt" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "v2_change=$([ -s "$RUNNER_TEMP/v2beta1.txt" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: v2beta1 changelog reminder
+        if: steps.compare.outputs.v2_change == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- .changes/unreleased | grep -q .; then
+            echo "::warning title=v2beta1 changelog::The v2beta1 API changed but no changie fragment was added. Add one: changie new --kind Changed --body 'v2beta1: ...' (ADR-0008)."
+          fi
+
+      - name: Revoke approval on push
+        # Fork PRs get a read-only token; for them a push still fails the check
+        # below, and a maintainer re-applies the label.
+        if: >-
+          github.event.action == 'synchronize'
+          && contains(github.event.pull_request.labels.*.name, 'api-break-approved')
+          && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label "$LABEL"
+          echo "::notice::New commits were pushed, so $LABEL was removed; re-apply it after reviewing the new head."
+
+      - name: Check v1 approval
+        if: steps.compare.outputs.v1_break == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'api-break-approved') }}
+        run: |
+          approved=false
+          if [ "$HAS_LABEL" = true ] && [ "$ACTION" != synchronize ]; then
+            actor_type=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/events" --paginate \
+              --jq "[.[] | select(.event == \"labeled\" and .label.name == \"$LABEL\")] | last | .actor.type")
+            [ "$actor_type" = User ] && approved=true
+          fi
+          if [ "$approved" = true ]; then
+            echo "::notice::Incompatible v1 API change approved with $LABEL."
+            exit 0
+          fi
+          cat "$RUNNER_TEMP/v1.txt"
+          echo "::error title=v1 API break::This PR makes an incompatible change to the stable aura (v1) API."
+          echo "Rule: the v1 API stays compatible unless a maintainer approves a break (ADR-0015)."
+          echo "Fix: keep the existing API and add the new form beside it."
+          echo "Escalate: an intended break needs a maintainer to apply $LABEL after the last push, and the PR body and governing ADR must name the break. Agents never apply the label (ADR-0010)."
+          exit 1
