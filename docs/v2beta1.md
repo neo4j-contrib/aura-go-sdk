@@ -293,6 +293,21 @@ if err != nil {
 fmt.Printf("Deleted instance: %s\n", result.Data.ID)
 ```
 
+### Pause an Instance
+
+```go
+ctx := context.Background()
+
+instance, err := client.Instances.Pause(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("a1b2c3d4"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Pausing: %s status: %s\n", instance.Data.Name, instance.Data.Status)
+// The pause is asynchronous: poll client.Instances.Get to follow it. A paused
+// instance resumes automatically after 30 days and is billed at the running rate.
+```
+
 ## v2beta1 Database Operations
 
 `client.Databases` manages the databases within an Aura instance. Instance IDs and database IDs are both 8-character hex strings (e.g. `"abcdef01"`).
