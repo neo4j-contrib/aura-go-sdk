@@ -419,6 +419,7 @@ Gates are fixed or escalated, never bypassed (ADR-0010).
 | Secrets | `Security` / gitleaks | `make secrets` | Rotate the secret, then remove it from the branch; a secret on `main` goes to a maintainer |
 | API compatibility | `API compatibility` / apidiff | see `.github/workflows/api-compat.yml` | v1 break: keep the old API and add the new form beside it; an intended break needs a maintainer to apply `api-break-approved` after the last push, never an agent. v2beta1: read the summary and add a `Changed` fragment (ADR-0015) |
 | Fuzzing (weekly, not a PR gate) | `Fuzz` | `go test ./internal/utils -run ^$ -fuzz FuzzValidate -fuzztime 1m` | Commit the failing input under `testdata/fuzz/<Target>/` as a seed and fix the code (ADR-0014) |
+| Mutation lane (weekly, not a PR gate) | `Mutation` | `make mutation` (needs gremlins and jq) | New survivor: add a test that kills it. Listed survivor now killed: delete its line. The list only shrinks (ADR-0016) |
 | Stellar review | `stellar-review` | local stellar round | Fix blocker/critical/high/medium; defer low/nit to a tracked follow-up |
 
 - **Never merge over a red required check.** If it cannot be fixed in the change, stop and escalate to the human driver with the gate, the failure and the options
