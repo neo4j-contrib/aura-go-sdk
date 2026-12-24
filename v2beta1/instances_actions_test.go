@@ -13,8 +13,14 @@ import (
 )
 
 // ============================================================================
-// instanceService.Pause tests
+// instanceService state-change actions: Pause and Resume
+// ----------------------------------------------------------------------------
+// Both delegate to instanceAction. Pause carries the full standard set; the
+// Resume section pins its own path and the shared validation and error
+// handling from its side.
 // ============================================================================
+
+// ---- Pause ----
 
 const (
 	pauseOrg      = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
@@ -202,12 +208,7 @@ func TestInstanceService_Pause_LastOptionWins(t *testing.T) {
 	}
 }
 
-// ============================================================================
-// instanceService.Resume tests
-// ----------------------------------------------------------------------------
-// Resume shares instanceAction with Pause; these pin
-// its own path and the shared validation and error handling from its side.
-// ============================================================================
+// ---- Resume ----
 
 func TestInstanceService_Resume_Success(t *testing.T) {
 	body, _ := json.Marshal(GetInstanceResponse{Data: InstanceDetails{ID: pauseInstance, Status: InstanceStatusResuming}})
@@ -238,7 +239,7 @@ func TestInstanceService_Resume_MissingInstanceID(t *testing.T) {
 }
 
 func TestInstanceService_Resume_NotFound(t *testing.T) {
-	mock := &mockAPIService{err: &api.Error{StatusCode: http.StatusNotFound, Message: "Instance not found"}}
+	mock := &mockAPIService{err: &api.Error{StatusCode: 404, Message: "Instance not found"}}
 	result, err := createTestInstanceService(mock).Resume(context.Background(), WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance))
 	if result != nil {
 		t.Error("expected nil result on error")

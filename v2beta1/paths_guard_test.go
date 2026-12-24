@@ -157,7 +157,7 @@ func TestFindHandBuiltPaths_Detects(t *testing.T) {
 
 func ok(s *svc, org, proj, inst string) {
 	s.api.Get(ctx, utils.SingleInstancePath(org, proj, inst))
-	path := utils.InstanceActionPath(org, proj, inst, "resume")
+	path := utils.InstanceActionPath(org, proj, inst, utils.InstanceActionResume)
 	s.api.Post(ctx, path, "")
 	s.api.Delete(ctx, path)
 	s.logger.Get(ctx, "organizations") // not a request call
