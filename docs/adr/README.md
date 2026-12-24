@@ -143,5 +143,6 @@ An ADR records the why and the shape of a decision, not the code.
 | [0010](./0010-gates-are-fixed-or-escalated-never-bypassed.md) | Gates are fixed or escalated, never bypassed | accepted |
 | [0011](./0011-ci-scans-for-vulnerabilities-licences-and-secrets.md) | CI scans for vulnerabilities, licences and secrets | accepted |
 | [0012](./0012-a-wider-lint-set-and-code-shape-guards-run-in-ci.md) | A wider lint set and code-shape guards run in CI | accepted |
+| [0013](./0013-documented-calls-are-runnable-example-tests.md) | Documented calls are runnable Example tests | accepted |
 
 Add a row here in the same change that adds an ADR.
