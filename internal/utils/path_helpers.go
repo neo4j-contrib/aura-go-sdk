@@ -76,20 +76,14 @@ func InstanceRestorePointPath(orgID, projectID, instanceID string, latestBefore 
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "restore-point") + "?" + q.Encode()
 }
 
-// InstanceAction is a state-change action on an instance. Only the constants
-// below are valid; the type keeps arbitrary strings out of the request path.
-type InstanceAction string
+// InstancePausePath returns the endpoint path for pausing an instance
+func InstancePausePath(orgID, projectID, instanceID string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "pause")
+}
 
-// The instance state-change actions the API offers.
-const (
-	InstanceActionPause  InstanceAction = "pause"
-	InstanceActionResume InstanceAction = "resume"
-)
-
-// InstanceActionPath returns the endpoint path for a state-change action on an
-// instance
-func InstanceActionPath(orgID, projectID, instanceID string, action InstanceAction) string {
-	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, string(action))
+// InstanceResumePath returns the endpoint path for resuming an instance
+func InstanceResumePath(orgID, projectID, instanceID string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "resume")
 }
 
 // DatabasesPath returns the endpoint path for the databases of an instance

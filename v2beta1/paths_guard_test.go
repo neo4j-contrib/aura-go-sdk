@@ -147,7 +147,7 @@ func TestNoHandBuiltPaths(t *testing.T) {
 	}
 	if len(found) > 0 {
 		t.Log("Rule: v2beta1 request targets, query strings included, come from internal/utils/path_helpers.go (ADR-0003).\n" +
-			"Fix: add a helper there (e.g. InstanceActionPath, or one taking the query values) and pass its result to the request call.\n" +
+			"Fix: add a helper there (e.g. InstanceResumePath, or one taking the query values) and pass its result to the request call.\n" +
 			"Escalate: if a target cannot be expressed as a helper, raise it with the maintainers; do not exempt it here (ADR-0010).")
 	}
 }
@@ -157,7 +157,7 @@ func TestFindHandBuiltPaths_Detects(t *testing.T) {
 
 func ok(s *svc, org, proj, inst string) {
 	s.api.Get(ctx, utils.SingleInstancePath(org, proj, inst))
-	path := utils.InstanceActionPath(org, proj, inst, utils.InstanceActionResume)
+	path := utils.InstanceResumePath(org, proj, inst)
 	s.api.Post(ctx, path, "")
 	s.api.Delete(ctx, path)
 	s.logger.Get(ctx, "organizations") // not a request call

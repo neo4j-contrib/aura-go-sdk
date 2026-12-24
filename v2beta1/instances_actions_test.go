@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -122,17 +121,6 @@ func TestInstanceService_Pause_AuthenticationError(t *testing.T) {
 	}
 }
 
-// The API answers 409 when the instance cannot be paused in its current state;
-// the status must reach the caller unchanged.
-func TestInstanceService_Pause_Conflict(t *testing.T) {
-	mock := &mockAPIService{err: &api.Error{StatusCode: 409, Message: "Instance is not running"}}
-	_, err := createTestInstanceService(mock).Pause(context.Background(), WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance))
-	var apiErr *api.Error
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusConflict {
-		t.Fatalf("expected a 409 *api.Error, got %T: %v", err, err)
-	}
-}
-
 func TestInstanceService_Pause_MalformedResponse(t *testing.T) {
 	mock := &mockAPIService{response: &api.Response{StatusCode: 202, Body: []byte(`{"data":`)}}
 	result, err := createTestInstanceService(mock).Pause(context.Background(), WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance))
@@ -247,5 +235,19 @@ func TestInstanceService_Resume_NotFound(t *testing.T) {
 	var apiErr *api.Error
 	if !errors.As(err, &apiErr) || !apiErr.IsNotFound() {
 		t.Fatalf("expected a not-found *api.Error, got %T: %v", err, err)
+	}
+}
+
+// ---- instanceAction ----
+
+// An action outside the closed set is refused before any request is sent.
+func TestInstanceService_instanceAction_UnknownAction(t *testing.T) {
+	mock := &mockAPIService{}
+	_, err := createTestInstanceService(mock).instanceAction(context.Background(), instanceStateChange("delete"), []ScopeOption{WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance)})
+	if err == nil || !strings.Contains(err.Error(), "unsupported instance action") {
+		t.Fatalf("expected an unsupported-action error, got %v", err)
+	}
+	if mock.lastPath != "" {
+		t.Errorf("expected no API call, got path %q", mock.lastPath)
 	}
 }

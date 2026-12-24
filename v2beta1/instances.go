@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -432,18 +433,28 @@ func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time
 // Pause pauses the instance selected by the scope options. The API accepts the
 // request and pauses the instance asynchronously; poll Get to track progress.
 func (s *instanceService) Pause(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error) {
-	return s.instanceAction(ctx, utils.InstanceActionPause, opts)
+	return s.instanceAction(ctx, actionPause, opts)
 }
 
 // Resume resumes a paused instance selected by the scope options.
 func (s *instanceService) Resume(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error) {
-	return s.instanceAction(ctx, utils.InstanceActionResume, opts)
+	return s.instanceAction(ctx, actionResume, opts)
 }
 
-// instanceAction requests a state change (pause, resume) on the instance
-// selected by the scope options. The API answers 202 with the instance
-// details and applies the change asynchronously.
-func (s *instanceService) instanceAction(ctx context.Context, action utils.InstanceAction, opts []ScopeOption) (*GetInstanceResponse, error) {
+// instanceStateChange is a state-change action on an instance. It is
+// unexported, so the set is closed: only the constants below exist, and each
+// maps to its own named path helper in instanceAction.
+type instanceStateChange string
+
+const (
+	actionPause  instanceStateChange = "pause"
+	actionResume instanceStateChange = "resume"
+)
+
+// instanceAction requests a state change on the instance selected by the
+// scope options. The API answers 202 with the instance details and applies
+// the change asynchronously.
+func (s *instanceService) instanceAction(ctx context.Context, action instanceStateChange, opts []ScopeOption) (*GetInstanceResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
@@ -454,9 +465,15 @@ func (s *instanceService) instanceAction(ctx context.Context, action utils.Insta
 
 	s.logger.InfoContext(ctx, "requesting instance action", slog.String("action", string(action)), slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
 
-	path := utils.InstanceActionPath(sc.orgID, sc.projectID, sc.instanceID, action)
-
-	resp, err := s.api.Post(ctx, path, "")
+	var resp *api.Response
+	switch action {
+	case actionPause:
+		resp, err = s.api.Post(ctx, utils.InstancePausePath(sc.orgID, sc.projectID, sc.instanceID), "")
+	case actionResume:
+		resp, err = s.api.Post(ctx, utils.InstanceResumePath(sc.orgID, sc.projectID, sc.instanceID), "")
+	default:
+		return nil, fmt.Errorf("unsupported instance action %q", action)
+	}
 	if err != nil {
 		s.logger.ErrorContext(ctx, "failed to request instance action", slog.String("action", string(action)), slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
 		return nil, err
