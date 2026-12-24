@@ -147,5 +147,6 @@ An ADR records the why and the shape of a decision, not the code.
 | [0014](./0014-ids-and-error-parsing-are-fuzzed.md) | IDs and error parsing are fuzzed | accepted |
 | [0015](./0015-v1-api-breaks-need-a-maintainer-label-checked-by-apidiff.md) | v1 API breaks need a maintainer label, checked by apidiff | accepted |
 | [0016](./0016-a-weekly-mutation-lane-gated-on-a-shrink-only-survivor-list.md) | A weekly mutation lane gated on a shrink-only survivor list | accepted |
+| [0017](./0017-the-go-directive-names-a-patched-supported-release.md) | The go directive names a patched, supported release | accepted |
 
 Add a row here in the same change that adds an ADR.
