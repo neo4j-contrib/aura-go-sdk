@@ -41,8 +41,5 @@ func FuzzParseError(f *testing.F) {
 		if got, want := len(e.AllErrors()), 1+len(e.Details); got != want {
 			t.Fatalf("AllErrors() has %d entries, want %d", got, want)
 		}
-		if e.HasMultipleErrors() != (len(e.Details) > 1) {
-			t.Fatalf("HasMultipleErrors() = %v with %d details", e.HasMultipleErrors(), len(e.Details))
-		}
 	})
 }

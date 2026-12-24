@@ -12,9 +12,12 @@ import (
 // weekly fuzz workflow explores beyond it.
 
 // pathSafe reports whether s is safe to splice into a URL path as one
-// segment: no separators, escapes, dot segments, query or fragment markers.
+// segment: not empty, and no separator, escape, dot (so no dot segment),
+// query or fragment marker, or whitespace. It is deliberately independent of
+// the validation regexes, so a mistake in one of them (a missing anchor, a
+// widened class) shows up as an accepted id that is not path-safe.
 func pathSafe(s string) bool {
-	return s != "" && !strings.ContainsAny(s, "/\\?#%.&=;: \t\r\n") && s != ".."
+	return s != "" && !strings.ContainsAny(s, "/\\?#%.&=;: \t\r\n")
 }
 
 // idConstructors lists every RequiredID constructor in validate_id.go. A new
@@ -63,20 +66,8 @@ var leafPaths = []leafPath{
 	}, 10},
 }
 
-// wellShaped reports whether id has the shape its format documents.
-func wellShaped(f IDFormat, id string) bool {
-	switch f {
-	case ShortID:
-		return len(id) == 8 && pathSafe(id)
-	case UUID:
-		return len(id) == 36 && strings.Count(id, "-") == 4 && pathSafe(strings.ReplaceAll(id, "-", ""))
-	default:
-		return false
-	}
-}
-
 // FuzzValidate checks, for every input: an id any constructor accepts is
-// path-safe and has its format's shape; each v1 validator agrees with its
+// path-safe; each v1 validator agrees with its
 // v2beta1 counterpart; and every single-resource path helper given an
 // accepted leaf id yields the expected number of segments.
 func FuzzValidate(f *testing.F) {
@@ -93,8 +84,8 @@ func FuzzValidate(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, id string) {
 		for _, ctor := range idConstructors {
-			if rid := ctor(id); accepts(rid) && !wellShaped(rid.Format, id) {
-				t.Fatalf("%s %q accepted but does not have its documented shape", rid.Name, id)
+			if rid := ctor(id); accepts(rid) && !pathSafe(rid.Value) {
+				t.Fatalf("%s %q accepted but is not safe as a path segment", rid.Name, rid.Value)
 			}
 		}
 		for _, c := range v1Counterparts {

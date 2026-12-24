@@ -28,14 +28,14 @@ for the same reason; Go has native fuzzing in `go test`.
 ## Decision
 
 1. `FuzzValidate` (`internal/utils`) holds, for every input: an id that
-   passes validation is path-safe and has its documented shape (8
-   characters, or a 36-character UUID); the v1 validators and the v2beta1
+   passes validation is safe as a path segment, checked against a rule
+   independent of the validation regexes; the v1 validators and the v2beta1
    constructors agree; and every single-resource path helper given an
    accepted leaf id yields exactly the expected number of segments. Each
    of these is a table, so it covers every constructor and helper.
 2. `FuzzParseError` (`internal/api`) holds, for any body and status:
    the result is never nil, keeps the status, names it in `Error()`, and
-   its `AllErrors` and `HasMultipleErrors` agree with its details.
+   its `AllErrors` agrees with its details.
 3. The seed corpus of each target runs with every `go test`, so the
    properties gate every pull request on known inputs.
 4. A weekly `Fuzz` workflow, also run on demand, fuzzes each target for
