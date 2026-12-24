@@ -9,8 +9,8 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -172,7 +172,10 @@ func (c *checker) report(file, rule, format string, args ...any) {
 // CheckDir checks every ADR in dir and returns the findings, sorted by file.
 // An error is returned only when dir cannot be read.
 func CheckDir(dir string) ([]Finding, error) {
-	entries, err := os.ReadDir(dir)
+	// Reading through an fs.FS confines every read to dir: each name below is
+	// a single path element taken from listing that directory.
+	adrFS := os.DirFS(dir)
+	entries, err := fs.ReadDir(adrFS, ".")
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +198,7 @@ func CheckDir(dir string) ([]Finding, error) {
 		c.known[strings.TrimSuffix(name, ".md")] = true
 		byNumber[m[1]] = append(byNumber[m[1]], name)
 
-		data, err := os.ReadFile(filepath.Join(dir, name))
+		data, err := fs.ReadFile(adrFS, name)
 		if err != nil {
 			return nil, err
 		}

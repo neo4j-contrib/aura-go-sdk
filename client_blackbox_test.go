@@ -1620,7 +1620,7 @@ func TestBlackBox_Error_TypeAssertion_WithErrorsAs(t *testing.T) {
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("errors.As failed; got %T", err)
 	}
-	if apiErr.StatusCode != 404 {
+	if apiErr.StatusCode != http.StatusNotFound {
 		t.Errorf("expected status 404, got %d", apiErr.StatusCode)
 	}
 }

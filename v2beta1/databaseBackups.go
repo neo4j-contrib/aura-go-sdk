@@ -17,6 +17,7 @@ import (
 // BackupStatus represents the status of a database backup.
 type BackupStatus string
 
+// Backup statuses reported by the API.
 const (
 	BackupStatusInProgress BackupStatus = "InProgress"
 	BackupStatusFailed     BackupStatus = "Failed"

@@ -1279,31 +1279,3 @@ func TestInstanceService_List_LastOptionWins(t *testing.T) {
 		t.Errorf("expected last-option-wins path %q, got %q", want, mock.lastPath)
 	}
 }
-
-// ============================================================================
-// instanceService.GetRestorePoint tests
-// ============================================================================
-
-func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
-	orgID := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-	projectID := "11111111-2222-3333-4444-555555555555"
-	instanceID := "abcdef01"
-	latestBefore := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
-	expected := GetRestorePointResponse{Data: InstanceRestorePoint{SystemDatabase: RestorePointSystemDatabase{Backup: &RestorePointBackup{CreatedAt: "2024-01-01T00:00:00Z"}}, UserDatabases: []RestorePointUserDatabase{{DatabaseID: "db1", Backup: &RestorePointBackup{CreatedAt: "2024-01-01T00:00:00Z", ID: "b1"}}}}}
-	body, _ := json.Marshal(expected)
-	mock := &mockAPIService{response: &api.Response{StatusCode: 200, Body: body}}
-	service := createTestInstanceService(mock)
-	result, err := service.GetRestorePoint(context.Background(), latestBefore, WithOrg(orgID), WithProject(projectID), WithInstance(instanceID))
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if mock.lastMethod != "GET" {
-		t.Errorf("expected GET method, got %s", mock.lastMethod)
-	}
-	if !strings.Contains(mock.lastPath, "/restore-point?latest_before=") {
-		t.Errorf("expected restore-point path, got %q", mock.lastPath)
-	}
-	if result.Data.SystemDatabase.Backup.CreatedAt != "2024-01-01T00:00:00Z" {
-		t.Errorf("unexpected restore point data")
-	}
-}

@@ -255,7 +255,7 @@ func TestErrorType_TypeAssertable(t *testing.T) {
 	if !ok {
 		t.Fatal("type assertion to *aura.Error must succeed")
 	}
-	if apiErr.StatusCode != 404 {
+	if apiErr.StatusCode != http.StatusNotFound {
 		t.Errorf("expected status 404, got %d", apiErr.StatusCode)
 	}
 }

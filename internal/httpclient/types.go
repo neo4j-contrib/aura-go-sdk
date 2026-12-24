@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/hashicorp/go-retryablehttp"
 )
@@ -40,7 +39,6 @@ type HTTPService interface {
 // no knowledge of base URLs, API versions, or any other higher-level routing.
 type httpService struct {
 	maxResponseSize int
-	timeout         time.Duration
 	client          *retryablehttp.Client
 	logger          *slog.Logger
 }

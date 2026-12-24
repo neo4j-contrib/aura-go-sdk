@@ -60,7 +60,7 @@ func NewHTTPService(timeout time.Duration, maxRetry int, maxResponseSize int, lo
 		// causes connection exhaustion under concurrent load since all requests go
 		// to the same host. These values are sized for a typical management-plane
 		// workload; tune MaxIdleConnsPerHost upward if you issue many parallel calls.
-		// Although Go 1.18+ defaults to TLS 1.2, it's non-obvious so we explicity set min TLS to 1.2
+		// Although Go 1.18+ defaults to TLS 1.2, it's non-obvious so we explicitly set min TLS to 1.2
 		retryClient.HTTPClient = &http.Client{
 			Timeout: timeout,
 			Transport: &http.Transport{
@@ -76,7 +76,6 @@ func NewHTTPService(timeout time.Duration, maxRetry int, maxResponseSize int, lo
 
 	return &httpService{
 		maxResponseSize: maxResponseSize,
-		timeout:         timeout,
 		client:          retryClient,
 		logger:          logger,
 	}
