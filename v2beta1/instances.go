@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -471,8 +470,6 @@ func (s *instanceService) instanceAction(ctx context.Context, action instanceSta
 		resp, err = s.api.Post(ctx, utils.InstancePausePath(sc.orgID, sc.projectID, sc.instanceID), "")
 	case actionResume:
 		resp, err = s.api.Post(ctx, utils.InstanceResumePath(sc.orgID, sc.projectID, sc.instanceID), "")
-	default:
-		return nil, fmt.Errorf("unsupported instance action %q", action)
 	}
 	if err != nil {
 		s.logger.ErrorContext(ctx, "failed to request instance action", slog.String("action", string(action)), slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
