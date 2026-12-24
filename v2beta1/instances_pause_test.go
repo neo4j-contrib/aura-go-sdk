@@ -201,3 +201,50 @@ func TestInstanceService_Pause_LastOptionWins(t *testing.T) {
 		t.Errorf("expected last-option-wins path %q, got %q", pausePath, mock.lastPath)
 	}
 }
+
+// ============================================================================
+// instanceService.Resume tests
+// ----------------------------------------------------------------------------
+// Resume shares instanceAction with Pause; these pin
+// its own path and the shared validation and error handling from its side.
+// ============================================================================
+
+func TestInstanceService_Resume_Success(t *testing.T) {
+	body, _ := json.Marshal(GetInstanceResponse{Data: InstanceDetails{ID: pauseInstance, Status: InstanceStatusResuming}})
+	mock := &mockAPIService{response: &api.Response{StatusCode: 202, Body: body}}
+
+	result, err := createTestInstanceService(mock).Resume(context.Background(), WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance))
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	want := "organizations/" + pauseOrg + "/projects/" + pauseProject + "/instances/" + pauseInstance + "/resume"
+	if mock.lastMethod != "POST" || mock.lastPath != want {
+		t.Errorf("expected POST %q, got %s %q", want, mock.lastMethod, mock.lastPath)
+	}
+	if result.Data.Status != InstanceStatusResuming {
+		t.Errorf("expected status %q, got %q", InstanceStatusResuming, result.Data.Status)
+	}
+}
+
+func TestInstanceService_Resume_MissingInstanceID(t *testing.T) {
+	mock := &mockAPIService{}
+	_, err := createTestInstanceService(mock).Resume(context.Background(), WithOrg(pauseOrg), WithProject(pauseProject))
+	if err == nil || !strings.Contains(err.Error(), "WithInstance") {
+		t.Fatalf("expected a missing-instance error naming WithInstance, got %v", err)
+	}
+	if mock.lastPath != "" {
+		t.Errorf("expected no API call, got path %q", mock.lastPath)
+	}
+}
+
+func TestInstanceService_Resume_NotFound(t *testing.T) {
+	mock := &mockAPIService{err: &api.Error{StatusCode: http.StatusNotFound, Message: "Instance not found"}}
+	result, err := createTestInstanceService(mock).Resume(context.Background(), WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance))
+	if result != nil {
+		t.Error("expected nil result on error")
+	}
+	var apiErr *api.Error
+	if !errors.As(err, &apiErr) || !apiErr.IsNotFound() {
+		t.Fatalf("expected a not-found *api.Error, got %T: %v", err, err)
+	}
+}

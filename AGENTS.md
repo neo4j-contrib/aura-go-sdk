@@ -98,7 +98,7 @@ scope, last option wins, no nested view layer), 0004 (body-first), 0006
 with `backups`, `users` and `invites` as leaves off that spine. Build paths with the
 helpers in `internal/utils/path_helpers.go` (`InstancesPath`, `SingleInstancePath`,
 `BackupsPath`, `ProjectUsersPath`, …); do **not** hand-concatenate. A sub-path
-(e.g. `/pause`) or a query string gets its own helper (`InstanceResumePath`,
+(e.g. `/pause`) or a query string gets its own helper (`InstanceActionPath`,
 `InstanceRestorePointPath`); `TestNoHandBuiltPaths` fails unless every request
 call's target is a helper call, or a local variable assigned only from one.
 

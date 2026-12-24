@@ -239,13 +239,8 @@ func (s *instanceService) Get(ctx context.Context, opts ...ScopeOption) (*GetIns
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-	); err != nil {
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -338,13 +333,8 @@ func (s *instanceService) Update(ctx context.Context, req *UpdateInstanceRequest
 		return nil, err
 	}
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-	); err != nil {
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -379,13 +369,8 @@ func (s *instanceService) Delete(ctx context.Context, opts ...ScopeOption) (*Del
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-	); err != nil {
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -419,13 +404,8 @@ func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-	); err != nil {
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -452,72 +432,56 @@ func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time
 // Pause pauses the instance selected by the scope options. The API accepts the
 // request and pauses the instance asynchronously; poll Get to track progress.
 func (s *instanceService) Pause(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.timeout)
-	defer cancel()
-
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-	); err != nil {
-		return nil, err
-	}
-
-	s.logger.InfoContext(ctx, "pausing instance", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
-
-	path := utils.InstancePausePath(sc.orgID, sc.projectID, sc.instanceID)
-
-	resp, err := s.api.Post(ctx, path, "")
-	if err != nil {
-		s.logger.ErrorContext(ctx, "failed to pause instance", slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
-		return nil, err
-	}
-
-	var result GetInstanceResponse
-	if err := json.Unmarshal(resp.Body, &result); err != nil {
-		s.logger.ErrorContext(ctx, "failed to unmarshal pause instance response", slog.String("error", err.Error()))
-		return nil, err
-	}
-
-	s.logger.InfoContext(ctx, "instance pause accepted", slog.String("instanceID", sc.instanceID))
-	return &result, nil
+	return s.instanceAction(ctx, "pause", opts)
 }
 
 // Resume resumes a paused instance selected by the scope options.
 func (s *instanceService) Resume(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error) {
+	return s.instanceAction(ctx, "resume", opts)
+}
+
+// instanceAction requests a state change (pause, resume) on the instance
+// selected by the scope options. The API answers 202 with the instance
+// details and applies the change asynchronously.
+func (s *instanceService) instanceAction(ctx context.Context, action string, opts []ScopeOption) (*GetInstanceResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-	); err != nil {
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
-	s.logger.InfoContext(ctx, "resuming instance", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
+	s.logger.InfoContext(ctx, "requesting instance "+action, slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
 
-	path := utils.InstanceResumePath(sc.orgID, sc.projectID, sc.instanceID)
+	path := utils.InstanceActionPath(sc.orgID, sc.projectID, sc.instanceID, action)
 
 	resp, err := s.api.Post(ctx, path, "")
 	if err != nil {
-		s.logger.ErrorContext(ctx, "failed to resume instance", slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
+		s.logger.ErrorContext(ctx, "failed to "+action+" instance", slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
 		return nil, err
 	}
 
 	var result GetInstanceResponse
 	if err := json.Unmarshal(resp.Body, &result); err != nil {
-		s.logger.ErrorContext(ctx, "failed to unmarshal resume instance response", slog.String("error", err.Error()))
+		s.logger.ErrorContext(ctx, "failed to unmarshal "+action+" instance response", slog.String("error", err.Error()))
 		return nil, err
 	}
 
-	s.logger.InfoContext(ctx, "instance resumed successfully", slog.String("instanceID", sc.instanceID))
+	s.logger.InfoContext(ctx, "instance "+action+" accepted", slog.String("instanceID", sc.instanceID))
 	return &result, nil
+}
+
+// instanceScope resolves the scope for an operation on a single instance and
+// validates the org, project and instance it needs.
+func (s *instanceService) instanceScope(ctx context.Context, opts []ScopeOption) (requestScope, error) {
+	sc := resolveScope(s.defaultScope, opts)
+	err := utils.Validate(ctx, s.logger,
+		utils.OrganizationID(sc.orgID),
+		utils.ProjectID(sc.projectID),
+		utils.InstanceID(sc.instanceID),
+	)
+	return sc, err
 }
 
 // validateCreateInstanceRequest checks that all required fields are present.

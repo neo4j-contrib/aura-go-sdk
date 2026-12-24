@@ -76,14 +76,10 @@ func InstanceRestorePointPath(orgID, projectID, instanceID string, latestBefore 
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "restore-point") + "?" + q.Encode()
 }
 
-// InstancePausePath returns the endpoint path for pausing an instance
-func InstancePausePath(orgID, projectID, instanceID string) string {
-	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "pause")
-}
-
-// InstanceResumePath returns the endpoint path for resuming an instance
-func InstanceResumePath(orgID, projectID, instanceID string) string {
-	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "resume")
+// InstanceActionPath returns the endpoint path for a state-change action on an
+// instance, such as "pause" or "resume"
+func InstanceActionPath(orgID, projectID, instanceID, action string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, action)
 }
 
 // DatabasesPath returns the endpoint path for the databases of an instance
