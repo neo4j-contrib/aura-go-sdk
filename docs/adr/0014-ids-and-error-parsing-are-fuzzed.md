@@ -30,8 +30,9 @@ for the same reason; Go has native fuzzing in `go test`.
 1. `FuzzValidate` (`internal/utils`) holds, for every input: an id that
    passes validation is path-safe and has its documented shape (8
    characters, or a 36-character UUID); the v1 validators and the v2beta1
-   constructors agree; and a path helper given an accepted id yields
-   exactly the expected number of segments.
+   constructors agree; and every single-resource path helper given an
+   accepted leaf id yields exactly the expected number of segments. Each
+   of these is a table, so it covers every constructor and helper.
 2. `FuzzParseError` (`internal/api`) holds, for any body and status:
    the result is never nil, keeps the status, names it in `Error()`, and
    its `AllErrors` and `HasMultipleErrors` agree with its details.
