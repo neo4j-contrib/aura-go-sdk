@@ -13,16 +13,17 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 LIST=testdata/mutation/known-survivors.txt
 REPORT="${TMPDIR:-/tmp}/gremlins-report.json"
-mode=check
 
+# mode is one of: run (run gremlins, then check), report (check an existing
+# report), print (run gremlins, print the survivors).
 case "${1:-}" in
-  --report) REPORT="$2" ;;
+  "") mode=run ;;
+  --report) mode=report; REPORT="${2:?usage: $0 --report FILE}" ;;
   --print) mode=print ;;
-  "") ;;
   *) echo "usage: $0 [--report FILE | --print]" >&2; exit 2 ;;
 esac
 
-if [ "${1:-}" != --report ]; then
+if [ "$mode" != report ]; then
   gremlins unleash . \
     --exclude-files '^examples/' \
     --exclude-files '^internal/adrcheck/' \
@@ -38,8 +39,13 @@ if [ "$mode" = print ]; then
 fi
 
 known=$(grep -v '^[[:space:]]*\(#\|$\)' "$LIST" | awk '{print $1}' | LC_ALL=C sort -u)
-new=$(LC_ALL=C comm -23 <(printf '%s\n' "$lived") <(printf '%s\n' "$known") | sed '/^$/d')
-gone=$(LC_ALL=C comm -13 <(printf '%s\n' "$lived") <(printf '%s\n' "$known") | sed '/^$/d')
+
+# only_in A B prints the lines of sorted list A that are not in sorted list B.
+only_in() {
+  LC_ALL=C comm -23 <(printf '%s\n' "$1") <(printf '%s\n' "$2") | sed '/^$/d'
+}
+new=$(only_in "$lived" "$known")
+gone=$(only_in "$known" "$lived")
 
 jq -r '"Mutants: \(.mutants_total)  killed: \(.mutants_killed)  lived: \(.mutants_lived)  not covered: \(.mutants_not_covered)  efficacy: \(.test_efficacy)%  coverage: \(.mutations_coverage)%"' "$REPORT"
 

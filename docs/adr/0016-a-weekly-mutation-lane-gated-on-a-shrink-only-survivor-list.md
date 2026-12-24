@@ -23,7 +23,7 @@ notice it changing. A mutation tester changes the code in small ways
 the tests do not notice "survives" and marks a gap. Relate runs
 `cargo-mutants` weekly against a shrink-only list of known misses. For Go,
 gremlins does the same. A first run over the shipped code took under a
-minute: 500 mutants, 338 killed, 57 survived, mostly in token expiry,
+minute: 484 mutants, 335 killed, 55 survived, mostly in token expiry,
 retry policy and Prometheus health thresholds.
 
 ## Decision
@@ -59,7 +59,7 @@ retry policy and Prometheus health thresholds.
 
 ## Consequences
 
-- The 57 known gaps are visible and can be worked down one test at a
+- The 55 known gaps are visible and can be worked down one test at a
   time.
 - Editing a function with listed survivors can renumber its mutant ids;
   the next weekly run reports the old ids as gone and the new ones as

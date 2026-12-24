@@ -7,7 +7,7 @@ build:
 	go build ./...
 
 test:
-	go test $$(go list ./... | grep -v /examples/)
+	go test -race -timeout 120s $$(go list ./... | grep -v /examples/)
 
 clean:
 	go clean

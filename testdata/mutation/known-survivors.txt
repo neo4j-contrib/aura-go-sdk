@@ -55,8 +55,6 @@ prometheus.go:prometheusService.doFetchRawMetrics:CONDITIONALS_NEGATION#1
 prometheus.go:prometheusService.parsePrometheusMetrics:CONDITIONALS_NEGATION#2
 prometheus.go:prometheusService.parsePrometheusMetrics:CONDITIONALS_NEGATION#3
 prometheus.go:prometheusService.parsePrometheusMetrics:INVERT_LOGICAL#2
-prometheus.go:prometheusService.parsePrometheusMetrics:INVERT_LOGICAL#3
-prometheus.go:prometheusService.parsePrometheusMetrics:INVERT_LOGICAL#4
 v2beta1/client.go:NewClient:CONDITIONALS_BOUNDARY#1
 v2beta1/client.go:WithBaseURL:CONDITIONALS_NEGATION#1
 v2beta1/client.go:init:CONDITIONALS_NEGATION#1
