@@ -184,6 +184,25 @@ type DeleteInstanceResponse struct {
 	Data InstanceDetails `json:"data"`
 }
 
+// RestoreInstanceRequest selects the restore point to restore an instance to.
+// Each database is restored to its latest backup at or before LatestBefore; a
+// database with no such backup is restored empty.
+type RestoreInstanceRequest struct {
+	LatestBefore time.Time `json:"latest_before"`
+}
+
+// RestoreInstanceData identifies a scheduled instance restore.
+type RestoreInstanceData struct {
+	InstanceID string `json:"instance_id"`
+	RestoreID  string `json:"restore_id"`
+}
+
+// RestoreInstanceResponse wraps the response returned when an instance restore
+// has been scheduled.
+type RestoreInstanceResponse struct {
+	Data RestoreInstanceData `json:"data"`
+}
+
 // ============================================================================
 // Service
 // ============================================================================
@@ -443,6 +462,56 @@ func (s *instanceService) Pause(ctx context.Context, opts ...ScopeOption) (*GetI
 	s.logger.InfoContext(ctx, "pausing instance", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
 	resp, err := s.api.Post(ctx, utils.InstancePausePath(sc.orgID, sc.projectID, sc.instanceID), "")
 	return s.acceptedInstance(ctx, "pause", sc.instanceID, resp, err)
+}
+
+// Restore restores the instance selected by the scope options to its restore
+// point for req.LatestBefore. The request body precedes the trailing scope
+// options. The API schedules the restore and returns its ID; poll Get to track
+// progress.
+func (s *instanceService) Restore(ctx context.Context, req *RestoreInstanceRequest, opts ...ScopeOption) (*RestoreInstanceResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	if req == nil {
+		err := errors.New("request must not be nil")
+		s.logger.ErrorContext(ctx, "nil restore instance request", slog.String("error", err.Error()))
+		return nil, err
+	}
+	if req.LatestBefore.IsZero() {
+		err := errors.New("LatestBefore must be set in RestoreInstanceRequest")
+		s.logger.ErrorContext(ctx, "invalid restore instance request", slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "restoring instance", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID), slog.Time("latest_before", req.LatestBefore))
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to marshal restore instance request", slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	path := utils.InstanceRestorePath(sc.orgID, sc.projectID, sc.instanceID)
+
+	resp, err := s.api.Post(ctx, path, string(body))
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to restore instance", slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	var result RestoreInstanceResponse
+	if err := json.Unmarshal(resp.Body, &result); err != nil {
+		s.logger.ErrorContext(ctx, "failed to unmarshal restore instance response", slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "instance restore scheduled", slog.String("instanceID", sc.instanceID), slog.String("restoreID", result.Data.RestoreID))
+	return &result, nil
 }
 
 // Resume resumes a paused instance selected by the scope options. The API
