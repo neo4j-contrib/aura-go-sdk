@@ -44,9 +44,10 @@ golangci-lint and `go/ast`.
    ([ADR-0010](./0010-gates-are-fixed-or-escalated-never-bypassed.md)).
 3. A rule a linter cannot express becomes a Go test that inspects the
    source with `go/ast`. The first is `TestNoHandBuiltPaths` in `v2beta1`:
-   it fails on a suffix concatenated onto a `utils.*Path` call, a path
-   formatted with `fmt.Sprintf`, or a string literal that starts with a
-   resource segment.
+   the target passed to every `api.Get`/`Post`/`Patch`/`Put`/`Delete` call
+   must be a `utils.*Path` call, or a local variable assigned only from one.
+   The check sits where the target is used, so no way of building a path
+   by hand (literal, `fmt.Sprintf`, suffix, query) slips past it.
 4. The current findings are fixed in the change that enables the
    linters; the gate starts green with no baseline.
 

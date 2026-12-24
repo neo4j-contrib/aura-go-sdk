@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -230,46 +231,30 @@ func TestConcurrentOperations_IndependentContexts(t *testing.T) {
 		{name: "medium operation succeeds", delay: 20 * time.Millisecond, timeout: 1 * time.Second, wantErr: false},
 	}
 
-	type result struct {
-		name string
-		err  error
-	}
-	results := make(chan result, len(tests))
-
-	for _, tt := range tests {
+	// Each goroutine writes only its own slot, so the results need no channel
+	// and no lookup back to their test case.
+	errs := make([]error, len(tests))
+	var wg sync.WaitGroup
+	for i, tt := range tests {
+		wg.Add(1)
 		go func() {
+			defer wg.Done()
 			mock := &mockAPIServiceWithDelay{
 				response: &api.Response{StatusCode: 200, Body: responseBody},
 				delay:    tt.delay,
 			}
 			service := createTestInstanceServiceWithTimeout(mock, tt.timeout)
-			_, err := service.List(context.Background())
-			results <- result{name: tt.name, err: err}
+			_, errs[i] = service.List(context.Background())
 		}()
 	}
+	wg.Wait()
 
-	for range tests {
-		res := <-results
-		var tc *struct {
-			name    string
-			delay   time.Duration
-			timeout time.Duration
-			wantErr bool
+	for i, tt := range tests {
+		if tt.wantErr && errs[i] == nil {
+			t.Errorf("%s: expected error, got nil", tt.name)
 		}
-		for idx := range tests {
-			if tests[idx].name == res.name {
-				tc = &tests[idx]
-				break
-			}
-		}
-		if tc == nil {
-			t.Fatalf("couldn't find test case for result: %s", res.name)
-		}
-		if tc.wantErr && res.err == nil {
-			t.Errorf("%s: expected error, got nil", tc.name)
-		}
-		if !tc.wantErr && res.err != nil {
-			t.Errorf("%s: expected no error, got: %v", tc.name, res.err)
+		if !tt.wantErr && errs[i] != nil {
+			t.Errorf("%s: expected no error, got: %v", tt.name, errs[i])
 		}
 	}
 }

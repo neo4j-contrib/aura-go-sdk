@@ -76,7 +76,6 @@ func NewHTTPService(timeout time.Duration, maxRetry int, maxResponseSize int, lo
 
 	return &httpService{
 		maxResponseSize: maxResponseSize,
-		timeout:         timeout,
 		client:          retryClient,
 		logger:          logger,
 	}

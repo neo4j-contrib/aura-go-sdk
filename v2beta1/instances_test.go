@@ -1284,6 +1284,24 @@ func TestInstanceService_List_LastOptionWins(t *testing.T) {
 // instanceService.GetRestorePoint tests
 // ============================================================================
 
+// A non-UTC offset must be query-encoded: an unencoded "+" reaches the server
+// as a space.
+func TestInstanceService_GetRestorePoint_EncodesOffset(t *testing.T) {
+	orgID := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	projectID := "11111111-2222-3333-4444-555555555555"
+	latestBefore := time.Date(2024, 1, 1, 9, 30, 0, 0, time.FixedZone("CEST", 2*60*60))
+	mock := &mockAPIService{response: &api.Response{StatusCode: 200, Body: []byte(`{"data":{}}`)}}
+	service := createTestInstanceService(mock)
+	if _, err := service.GetRestorePoint(context.Background(), latestBefore, WithOrg(orgID), WithProject(projectID), WithInstance("abcdef01")); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	want := "organizations/" + orgID + "/projects/" + projectID +
+		"/instances/abcdef01/restore-point?latest_before=2024-01-01T09%3A30%3A00%2B02%3A00"
+	if mock.lastPath != want {
+		t.Errorf("path = %q, want %q", mock.lastPath, want)
+	}
+}
+
 func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
 	orgID := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 	projectID := "11111111-2222-3333-4444-555555555555"

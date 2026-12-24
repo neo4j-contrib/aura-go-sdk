@@ -53,7 +53,7 @@ func (s *organizationService) List(ctx context.Context) (*ListOrganizationsRespo
 
 	s.logger.DebugContext(ctx, "listing organizations")
 
-	resp, err := s.api.Get(ctx, "organizations")
+	resp, err := s.api.Get(ctx, utils.OrganizationsPath())
 	if err != nil {
 		s.logger.ErrorContext(ctx, "failed to list organizations", slog.String("error", err.Error()))
 		return nil, err

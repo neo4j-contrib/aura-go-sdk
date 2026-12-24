@@ -1,16 +1,26 @@
 // Path helpers for the v2beta1 resource spine. Every v2beta1 service builds
-// its request path with one of these; services never concatenate path
-// segments themselves (ADR-0003). TestNoHandBuiltPaths in v2beta1 enforces it.
+// its complete request target, query string included, with one of these;
+// services never concatenate path segments or queries themselves (ADR-0003).
+// TestNoHandBuiltPaths in v2beta1 enforces it.
 
 package utils
 
-import "strings"
+import (
+	"net/url"
+	"strings"
+	"time"
+)
 
 // ===============================================================================
 // Helper functions for building endpoint paths
 // ===============================================================================
 func resourcePath(parts ...string) string {
 	return strings.Join(parts, "/")
+}
+
+// OrganizationsPath returns the endpoint path for the organization collection
+func OrganizationsPath() string {
+	return resourcePath("organizations")
 }
 
 // SingleOrgPath returns the endpoint path for a single OrgID
@@ -58,9 +68,12 @@ func SingleInstancePath(orgID, projectID, instanceID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID)
 }
 
-// InstanceRestorePointPath returns the endpoint path for an instance's restore point
-func InstanceRestorePointPath(orgID, projectID, instanceID string) string {
-	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "restore-point")
+// InstanceRestorePointPath returns the request target for an instance's
+// restore point at or before latestBefore. The time is sent as RFC 3339 and
+// query-encoded, so a "+hh:mm" offset survives.
+func InstanceRestorePointPath(orgID, projectID, instanceID string, latestBefore time.Time) string {
+	q := url.Values{"latest_before": {latestBefore.Format(time.RFC3339)}}
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "restore-point") + "?" + q.Encode()
 }
 
 // InstanceResumePath returns the endpoint path for resuming an instance

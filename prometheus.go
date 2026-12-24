@@ -145,27 +145,19 @@ func (p *prometheusService) parsePrometheusMetrics(data []byte) (*PrometheusMetr
 				}
 			}
 
+			// The generated getters are nil-safe and return 0 for an absent
+			// field, which is also the zero value metric.Value starts from.
 			switch mf.GetType() {
 			case dto.MetricType_COUNTER:
-				if m.Counter != nil && m.Counter.Value != nil {
-					metric.Value = *m.Counter.Value
-				}
+				metric.Value = m.GetCounter().GetValue()
 			case dto.MetricType_GAUGE:
-				if m.Gauge != nil && m.Gauge.Value != nil {
-					metric.Value = *m.Gauge.Value
-				}
+				metric.Value = m.GetGauge().GetValue()
 			case dto.MetricType_UNTYPED:
-				if m.Untyped != nil && m.Untyped.Value != nil {
-					metric.Value = *m.Untyped.Value
-				}
+				metric.Value = m.GetUntyped().GetValue()
 			case dto.MetricType_SUMMARY:
-				if m.Summary != nil && m.Summary.SampleSum != nil {
-					metric.Value = *m.Summary.SampleSum
-				}
+				metric.Value = m.GetSummary().GetSampleSum()
 			case dto.MetricType_HISTOGRAM, dto.MetricType_GAUGE_HISTOGRAM:
-				if m.Histogram != nil && m.Histogram.SampleSum != nil {
-					metric.Value = *m.Histogram.SampleSum
-				}
+				metric.Value = m.GetHistogram().GetSampleSum()
 			}
 
 			if m.TimestampMs != nil {

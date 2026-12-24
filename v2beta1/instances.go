@@ -431,11 +431,9 @@ func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time
 
 	s.logger.DebugContext(ctx, "getting restore point", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID), slog.String("latest_before", latestBefore.Format(time.RFC3339)))
 
-	path := utils.InstanceRestorePointPath(sc.orgID, sc.projectID, sc.instanceID)
-	query := "?latest_before=" + latestBefore.Format(time.RFC3339)
-	fullPath := path + query
+	path := utils.InstanceRestorePointPath(sc.orgID, sc.projectID, sc.instanceID, latestBefore)
 
-	resp, err := s.api.Get(ctx, fullPath)
+	resp, err := s.api.Get(ctx, path)
 	if err != nil {
 		s.logger.ErrorContext(ctx, "failed to get restore point", slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
 		return nil, err
