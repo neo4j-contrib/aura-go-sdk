@@ -6,15 +6,12 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-// requestMethods are the api.RequestService methods whose second argument is
-// the request target.
-var requestMethods = map[string]bool{"Get": true, "Post": true, "Patch": true, "Put": true, "Delete": true}
-
-// findHandBuiltPaths reports every <x>.api.<Method>(ctx, target, …) call whose
+// findHandBuiltPaths reports every <x>.api.<method>(ctx, target, …) call whose
 // target is not built by a helper in internal/utils/path_helpers.go
 // (ADR-0003, decision 5). The target must be a direct utils.*Path(...) call,
 // or a local variable whose every assignment in the enclosing function is one.
@@ -50,10 +47,12 @@ func findHandBuiltPaths(fset *token.FileSet, f *ast.File) []string {
 	return found
 }
 
-// isRequestCall reports whether call is <x>.api.<Method>(…) for a request method.
+// isRequestCall reports whether call is <x>.api.<method>(ctx, …). Every
+// api.RequestService method that takes arguments is a request taking
+// (ctx, target, …); Close takes none.
 func isRequestCall(call *ast.CallExpr) bool {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || !requestMethods[sel.Sel.Name] {
+	if !ok || len(call.Args) == 0 {
 		return false
 	}
 	recv, ok := sel.X.(*ast.SelectorExpr)
@@ -162,22 +161,23 @@ func ok(s *svc, org, proj, inst string) {
 	s.api.Post(ctx, path, "")
 	s.api.Delete(ctx, path)
 	s.logger.Get(ctx, "organizations") // not a request call
+	s.api.Close()                      // takes no target
 }
 
 func bad(s *svc, org, proj, inst string) {
-	s.api.Get(ctx, "organizations")
-	s.api.Get(ctx, utils.SingleInstancePath(org, proj, inst)+"/pause")
-	s.api.Get(ctx, fmt.Sprintf("organizations/%s", org))
+	s.api.Get(ctx, "organizations") // want
+	s.api.Get(ctx, utils.SingleInstancePath(org, proj, inst)+"/pause") // want
+	s.api.Get(ctx, fmt.Sprintf("organizations/%s", org)) // want
 	base := utils.SingleInstancePath(org, proj, inst)
 	full := base + "?q=1"
-	s.api.Get(ctx, full)
+	s.api.Get(ctx, full) // want
 	grown := utils.SingleInstancePath(org, proj, inst)
 	grown += "/pause"
-	s.api.Patch(ctx, grown, "")
+	s.api.Patch(ctx, grown, "") // want
 	var later string
 	later = utils.SingleOrgPath(org)
-	s.api.Get(ctx, later)
-	s.api.Get(ctx)
+	s.api.Get(ctx, later) // want
+	s.api.Get(ctx) // want
 }
 `
 	fset := token.NewFileSet()
@@ -185,8 +185,14 @@ func bad(s *svc, org, proj, inst string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The expected findings are the fixture lines marked "// want".
+	var wantLines []string
+	for i, line := range strings.Split(src, "\n") {
+		if strings.HasSuffix(line, "// want") {
+			wantLines = append(wantLines, "x.go:"+strconv.Itoa(i+1)+":")
+		}
+	}
 	found := findHandBuiltPaths(fset, f)
-	wantLines := []string{"x.go:12:", "x.go:13:", "x.go:14:", "x.go:17:", "x.go:20:", "x.go:23:", "x.go:24:"}
 	if len(found) != len(wantLines) {
 		t.Fatalf("found %d hand-built targets, want %d: %v", len(found), len(wantLines), found)
 	}

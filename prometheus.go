@@ -160,9 +160,7 @@ func (p *prometheusService) parsePrometheusMetrics(data []byte) (*PrometheusMetr
 				metric.Value = m.GetHistogram().GetSampleSum()
 			}
 
-			if m.TimestampMs != nil {
-				metric.Timestamp = *m.TimestampMs
-			}
+			metric.Timestamp = m.GetTimestampMs()
 
 			result.Metrics[name] = append(result.Metrics[name], metric)
 		}
