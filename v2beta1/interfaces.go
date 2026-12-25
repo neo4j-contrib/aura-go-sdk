@@ -50,6 +50,10 @@ type InstanceService interface {
 	Delete(ctx context.Context, opts ...ScopeOption) (*DeleteInstanceResponse, error)
 	// GetRestorePoint retrieves the restore point for an instance at or before the given time.
 	GetRestorePoint(ctx context.Context, latestBefore time.Time, opts ...ScopeOption) (*GetRestorePointResponse, error)
+	// Pause pauses the instance selected by the scope options. The pause is
+	// asynchronous: the response reflects the instance as the request was
+	// accepted; poll Get to track progress.
+	Pause(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error)
 	// Resume resumes a paused instance selected by the scope options.
 	Resume(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error)
 }

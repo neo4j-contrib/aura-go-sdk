@@ -1,0 +1,3 @@
+kind: Changed
+body: 'v2beta1: Add InstanceService.Pause, which pauses an instance asynchronously'
+time: 2026-12-24T15:33:28.581691Z
