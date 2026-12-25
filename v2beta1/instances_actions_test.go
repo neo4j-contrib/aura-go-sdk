@@ -237,3 +237,17 @@ func TestInstanceService_Resume_NotFound(t *testing.T) {
 		t.Fatalf("expected a not-found *api.Error, got %T: %v", err, err)
 	}
 }
+
+// ---- instanceAction ----
+
+// An action outside the closed set is refused before any request is sent.
+func TestInstanceService_instanceAction_UnknownAction(t *testing.T) {
+	mock := &mockAPIService{}
+	_, err := createTestInstanceService(mock).instanceAction(context.Background(), instanceStateChange("delete"), []ScopeOption{WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance)})
+	if err == nil || !strings.Contains(err.Error(), "unsupported instance action") {
+		t.Fatalf("expected an unsupported-action error, got %v", err)
+	}
+	if mock.lastPath != "" {
+		t.Errorf("expected no API call, got path %q", mock.lastPath)
+	}
+}
