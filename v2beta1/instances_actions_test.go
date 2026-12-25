@@ -14,9 +14,9 @@ import (
 // ============================================================================
 // instanceService state-change actions: Pause and Resume
 // ----------------------------------------------------------------------------
-// Both delegate to instanceAction. Pause carries the full standard set; the
-// Resume section pins its own path and the shared validation and error
-// handling from its side.
+// Each method builds its own path and shares instanceScope and
+// acceptedInstance. Pause carries the full standard set; the Resume section
+// pins its own path, timeout, validation and error handling.
 // ============================================================================
 
 // ---- Pause ----
@@ -238,16 +238,11 @@ func TestInstanceService_Resume_NotFound(t *testing.T) {
 	}
 }
 
-// ---- instanceAction ----
+func TestInstanceService_Resume_ContextTimeout(t *testing.T) {
+	mock := &mockAPIServiceWithDelay{response: &api.Response{StatusCode: 202, Body: []byte(`{}`)}, delay: 2 * time.Second}
 
-// An action outside the closed set is refused before any request is sent.
-func TestInstanceService_instanceAction_UnknownAction(t *testing.T) {
-	mock := &mockAPIService{}
-	_, err := createTestInstanceService(mock).instanceAction(context.Background(), instanceStateChange("delete"), []ScopeOption{WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance)})
-	if err == nil || !strings.Contains(err.Error(), "unsupported instance action") {
-		t.Fatalf("expected an unsupported-action error, got %v", err)
-	}
-	if mock.lastPath != "" {
-		t.Errorf("expected no API call, got path %q", mock.lastPath)
+	_, err := createTestInstanceServiceWithTimeout(mock, 100*time.Millisecond).Resume(context.Background(), WithOrg(pauseOrg), WithProject(pauseProject), WithInstance(pauseInstance))
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded, got: %v", err)
 	}
 }

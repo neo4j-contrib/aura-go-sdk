@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -433,28 +432,6 @@ func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time
 // Pause pauses the instance selected by the scope options. The API accepts the
 // request and pauses the instance asynchronously; poll Get to track progress.
 func (s *instanceService) Pause(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error) {
-	return s.instanceAction(ctx, actionPause, opts)
-}
-
-// Resume resumes a paused instance selected by the scope options.
-func (s *instanceService) Resume(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error) {
-	return s.instanceAction(ctx, actionResume, opts)
-}
-
-// instanceStateChange is a state-change action on an instance. It is
-// unexported, so the set is closed: only the constants below exist, and each
-// maps to its own named path helper in instanceAction.
-type instanceStateChange string
-
-const (
-	actionPause  instanceStateChange = "pause"
-	actionResume instanceStateChange = "resume"
-)
-
-// instanceAction requests a state change on the instance selected by the
-// scope options. The API answers 202 with the instance details and applies
-// the change asynchronously.
-func (s *instanceService) instanceAction(ctx context.Context, action instanceStateChange, opts []ScopeOption) (*GetInstanceResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
@@ -463,29 +440,43 @@ func (s *instanceService) instanceAction(ctx context.Context, action instanceSta
 		return nil, err
 	}
 
-	s.logger.InfoContext(ctx, "requesting instance action", slog.String("action", string(action)), slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
+	s.logger.InfoContext(ctx, "pausing instance", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
+	resp, err := s.api.Post(ctx, utils.InstancePausePath(sc.orgID, sc.projectID, sc.instanceID), "")
+	return s.acceptedInstance(ctx, "pause", sc.instanceID, resp, err)
+}
 
-	var resp *api.Response
-	switch action {
-	case actionPause:
-		resp, err = s.api.Post(ctx, utils.InstancePausePath(sc.orgID, sc.projectID, sc.instanceID), "")
-	case actionResume:
-		resp, err = s.api.Post(ctx, utils.InstanceResumePath(sc.orgID, sc.projectID, sc.instanceID), "")
-	default:
-		return nil, fmt.Errorf("unsupported instance action %q", action)
-	}
+// Resume resumes a paused instance selected by the scope options. The API
+// accepts the request and resumes the instance asynchronously.
+func (s *instanceService) Resume(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	sc, err := s.instanceScope(ctx, opts)
 	if err != nil {
-		s.logger.ErrorContext(ctx, "failed to request instance action", slog.String("action", string(action)), slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "resuming instance", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
+	resp, err := s.api.Post(ctx, utils.InstanceResumePath(sc.orgID, sc.projectID, sc.instanceID), "")
+	return s.acceptedInstance(ctx, "resume", sc.instanceID, resp, err)
+}
+
+// acceptedInstance decodes the 202 answer the API gives to Pause and Resume:
+// the instance details, with the state change applied asynchronously. The
+// operation name labels the log lines only.
+func (s *instanceService) acceptedInstance(ctx context.Context, operation, instanceID string, resp *api.Response, err error) (*GetInstanceResponse, error) {
+	if err != nil {
+		s.logger.ErrorContext(ctx, "instance state change failed", slog.String("operation", operation), slog.String("instanceID", instanceID), slog.String("error", err.Error()))
 		return nil, err
 	}
 
 	var result GetInstanceResponse
 	if err := json.Unmarshal(resp.Body, &result); err != nil {
-		s.logger.ErrorContext(ctx, "failed to unmarshal instance action response", slog.String("action", string(action)), slog.String("error", err.Error()))
+		s.logger.ErrorContext(ctx, "failed to unmarshal instance state change response", slog.String("operation", operation), slog.String("error", err.Error()))
 		return nil, err
 	}
 
-	s.logger.InfoContext(ctx, "instance action accepted", slog.String("action", string(action)), slog.String("instanceID", sc.instanceID))
+	s.logger.InfoContext(ctx, "instance state change accepted", slog.String("operation", operation), slog.String("instanceID", instanceID))
 	return &result, nil
 }
 
