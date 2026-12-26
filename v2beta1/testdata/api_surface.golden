@@ -523,8 +523,8 @@ type RestoreInstanceResponse struct {
 
 TYPE RestorePointBackup
 type RestorePointBackup struct {
-	CreatedAt string `json:"created_at"`
-	ID        string `json:"id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	ID        string    `json:"id,omitempty"`
 }
 
 

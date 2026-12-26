@@ -1,6 +1,7 @@
 package v2beta1
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strings"
@@ -37,8 +38,7 @@ func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
 	projectID := "11111111-2222-3333-4444-555555555555"
 	instanceID := "abcdef01"
 	latestBefore := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
-	expected := GetRestorePointResponse{Data: InstanceRestorePoint{SystemDatabase: RestorePointSystemDatabase{Backup: &RestorePointBackup{CreatedAt: "2024-01-01T00:00:00Z"}}, UserDatabases: []RestorePointUserDatabase{{DatabaseID: "db1", Backup: &RestorePointBackup{CreatedAt: "2024-01-01T00:00:00Z", ID: "b1"}}}}}
-	body, _ := json.Marshal(expected)
+	body := []byte(`{"data":{"system_database":{"backup":{"created_at":"2024-01-01T00:00:00Z"}},"user_databases":[{"database_id":"db1","backup":{"created_at":"2023-12-31T23:30:00Z","id":"b1"}},{"database_id":"db2","backup":null}]}}`)
 	mock := &mockAPIService{response: &api.Response{StatusCode: 200, Body: body}}
 	service := createTestInstanceService(mock)
 	result, err := service.GetRestorePoint(context.Background(), latestBefore, WithOrg(orgID), WithProject(projectID), WithInstance(instanceID))
@@ -51,7 +51,16 @@ func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
 	if !strings.Contains(mock.lastPath, "/restore-point?latest_before=") {
 		t.Errorf("expected restore-point path, got %q", mock.lastPath)
 	}
-	if result.Data.SystemDatabase.Backup.CreatedAt != "2024-01-01T00:00:00Z" {
-		t.Errorf("unexpected restore point data")
+	want := InstanceRestorePoint{
+		SystemDatabase: RestorePointSystemDatabase{Backup: &RestorePointBackup{CreatedAt: mustParseTime("2024-01-01T00:00:00Z")}},
+		UserDatabases: []RestorePointUserDatabase{
+			{DatabaseID: "db1", Backup: &RestorePointBackup{CreatedAt: mustParseTime("2023-12-31T23:30:00Z"), ID: "b1"}},
+			{DatabaseID: "db2"},
+		},
+	}
+	got, _ := json.Marshal(result.Data)
+	exp, _ := json.Marshal(want)
+	if !bytes.Equal(got, exp) {
+		t.Errorf("decoded restore point = %s, want %s", got, exp)
 	}
 }
