@@ -58,8 +58,14 @@ func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
 			{DatabaseID: "db2"},
 		},
 	}
-	got, _ := json.Marshal(result.Data)
-	exp, _ := json.Marshal(want)
+	got, err := json.Marshal(result.Data)
+	if err != nil {
+		t.Fatalf("marshal decoded restore point: %v", err)
+	}
+	exp, err := json.Marshal(want)
+	if err != nil {
+		t.Fatalf("marshal expected restore point: %v", err)
+	}
 	if !bytes.Equal(got, exp) {
 		t.Errorf("decoded restore point = %s, want %s", got, exp)
 	}
