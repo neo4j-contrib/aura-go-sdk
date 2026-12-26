@@ -2,6 +2,7 @@ package v2beta1
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -49,17 +50,14 @@ func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
 	if !strings.Contains(mock.lastPath, "/restore-point?latest_before=") {
 		t.Errorf("expected restore-point path, got %q", mock.lastPath)
 	}
-	if got := result.Data.SystemDatabase.Backup.CreatedAt; !got.Equal(latestBefore) {
-		t.Errorf("expected system backup created_at %v, got %v", latestBefore, got)
+	want := InstanceRestorePoint{
+		SystemDatabase: RestorePointSystemDatabase{Backup: &RestorePointBackup{CreatedAt: latestBefore}},
+		UserDatabases: []RestorePointUserDatabase{
+			{DatabaseID: "db1", Backup: &RestorePointBackup{CreatedAt: time.Date(2023, 12, 31, 23, 30, 0, 0, time.UTC), ID: "b1"}},
+			{DatabaseID: "db2"},
+		},
 	}
-	dbs := result.Data.UserDatabases
-	if len(dbs) != 2 {
-		t.Fatalf("expected 2 user databases, got %d", len(dbs))
-	}
-	if want := time.Date(2023, 12, 31, 23, 30, 0, 0, time.UTC); dbs[0].Backup == nil || !dbs[0].Backup.CreatedAt.Equal(want) || dbs[0].Backup.ID != "b1" {
-		t.Errorf("expected db1 backup b1 at %v, got %+v", want, dbs[0].Backup)
-	}
-	if dbs[1].Backup != nil {
-		t.Errorf("expected a nil backup for db2, got %+v", dbs[1].Backup)
+	if !reflect.DeepEqual(result.Data, want) {
+		t.Errorf("decoded restore point = %+v, want %+v", result.Data, want)
 	}
 }
