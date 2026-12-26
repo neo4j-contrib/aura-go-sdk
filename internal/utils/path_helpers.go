@@ -81,6 +81,12 @@ func InstancePausePath(orgID, projectID, instanceID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "pause")
 }
 
+// InstanceRestorePath returns the endpoint path for restoring an instance to a
+// restore point
+func InstanceRestorePath(orgID, projectID, instanceID string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "restore")
+}
+
 // InstanceResumePath returns the endpoint path for resuming an instance
 func InstanceResumePath(orgID, projectID, instanceID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "resume")

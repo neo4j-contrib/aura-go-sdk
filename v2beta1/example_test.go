@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
 	v2beta1 "github.com/neo4j-contrib/aura-go-sdk/v2beta1"
 )
@@ -135,6 +136,33 @@ func ExampleInstanceService_Create() {
 	// Output:
 	// POST /v2beta1/organizations/11111111-1111-1111-1111-111111111111/projects/22222222-2222-2222-2222-222222222222/instances
 	// created a1b2c3d4
+}
+
+// Restore takes its request body first too; the instance comes from a
+// trailing scope option.
+func ExampleInstanceService_Restore() {
+	srv := exampleServer()
+	defer srv.Close()
+
+	client, err := v2beta1.NewClient(
+		v2beta1.WithCredentials("client-id", "client-secret"),
+		v2beta1.WithInsecureBaseURL(srv.URL),
+		v2beta1.WithDefaultOrg(exampleOrg),
+		v2beta1.WithDefaultProject(exampleProject),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	_, err = client.Instances.Restore(context.Background(),
+		&v2beta1.RestoreInstanceRequest{LatestBefore: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
+		v2beta1.WithInstance(exampleInstance),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Output:
+	// POST /v2beta1/organizations/11111111-1111-1111-1111-111111111111/projects/22222222-2222-2222-2222-222222222222/instances/a1b2c3d4/restore
 }
 
 // A missing id is reported before any request is sent, naming the option

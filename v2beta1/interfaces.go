@@ -54,6 +54,11 @@ type InstanceService interface {
 	// asynchronous: the response reflects the instance as the request was
 	// accepted; poll Get to track progress.
 	Pause(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error)
+	// Restore restores the instance selected by the scope options to its restore
+	// point for req.LatestBefore; the request body precedes the options. Only
+	// multi-database instances support it, and the restore is asynchronous:
+	// poll Get to track progress.
+	Restore(ctx context.Context, req *RestoreInstanceRequest, opts ...ScopeOption) (*RestoreInstanceResponse, error)
 	// Resume resumes a paused instance selected by the scope options.
 	Resume(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error)
 }

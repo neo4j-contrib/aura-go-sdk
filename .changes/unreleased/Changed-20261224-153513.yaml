@@ -1,0 +1,3 @@
+kind: Changed
+body: 'v2beta1: Add InstanceService.Restore, which restores a multi-database instance to its restore point for a time'
+time: 2026-12-24T15:35:13.863083Z
