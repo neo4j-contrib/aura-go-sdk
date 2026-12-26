@@ -2,6 +2,7 @@ package v2beta1
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -51,13 +52,15 @@ func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
 		t.Errorf("expected restore-point path, got %q", mock.lastPath)
 	}
 	want := InstanceRestorePoint{
-		SystemDatabase: RestorePointSystemDatabase{Backup: &RestorePointBackup{CreatedAt: latestBefore}},
+		SystemDatabase: RestorePointSystemDatabase{Backup: &RestorePointBackup{CreatedAt: mustParseTime("2024-01-01T00:00:00Z")}},
 		UserDatabases: []RestorePointUserDatabase{
-			{DatabaseID: "db1", Backup: &RestorePointBackup{CreatedAt: time.Date(2023, 12, 31, 23, 30, 0, 0, time.UTC), ID: "b1"}},
+			{DatabaseID: "db1", Backup: &RestorePointBackup{CreatedAt: mustParseTime("2023-12-31T23:30:00Z"), ID: "b1"}},
 			{DatabaseID: "db2"},
 		},
 	}
 	if !reflect.DeepEqual(result.Data, want) {
-		t.Errorf("decoded restore point = %+v, want %+v", result.Data, want)
+		got, _ := json.Marshal(result.Data)
+		exp, _ := json.Marshal(want)
+		t.Errorf("decoded restore point = %s, want %s", got, exp)
 	}
 }
