@@ -308,6 +308,44 @@ fmt.Printf("Pausing: %s status: %s\n", instance.Data.Name, instance.Data.Status)
 // instance resumes automatically after 30 days and is billed at the running rate.
 ```
 
+### Resume an Instance
+
+```go
+ctx := context.Background()
+
+instance, err := client.Instances.Resume(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("a1b2c3d4"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Resuming: %s status: %s\n", instance.Data.Name, instance.Data.Status)
+// The resume is asynchronous: poll client.Instances.Get to follow it. Only a
+// paused instance can be resumed.
+```
+
+### Get an Instance's Restore Point
+
+```go
+ctx := context.Background()
+
+latestBefore := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+
+point, err := client.Instances.GetRestorePoint(ctx, latestBefore, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("a1b2c3d4"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+for _, db := range point.Data.UserDatabases {
+    if db.Backup == nil {
+        fmt.Printf("%s: no backup, a restore resets it to empty\n", db.DatabaseID)
+        continue
+    }
+    fmt.Printf("%s: backup taken %s\n", db.DatabaseID, db.Backup.CreatedAt)
+}
+// Multi-database instances only. Shows what Restore with the same LatestBefore
+// would restore each database to.
+```
+
 ### Restore an Instance to a Restore Point
 
 ```go
