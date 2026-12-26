@@ -1,9 +1,9 @@
 package v2beta1
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -58,9 +58,9 @@ func TestInstanceService_GetRestorePoint_Success(t *testing.T) {
 			{DatabaseID: "db2"},
 		},
 	}
-	if !reflect.DeepEqual(result.Data, want) {
-		got, _ := json.Marshal(result.Data)
-		exp, _ := json.Marshal(want)
+	got, _ := json.Marshal(result.Data)
+	exp, _ := json.Marshal(want)
+	if !bytes.Equal(got, exp) {
 		t.Errorf("decoded restore point = %s, want %s", got, exp)
 	}
 }
