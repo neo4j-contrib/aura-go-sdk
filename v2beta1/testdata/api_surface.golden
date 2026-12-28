@@ -156,6 +156,8 @@ type DatabaseService interface {
 	Delete(ctx context.Context, opts ...ScopeOption) (*DeleteDatabaseResponse, error)
 
 	Promote(ctx context.Context, opts ...ScopeOption) (*GetDatabaseResponse, error)
+
+	Restore(ctx context.Context, req *RestoreDatabaseRequest, opts ...ScopeOption) error
 }
 
 
@@ -505,6 +507,12 @@ type ProjectUserService interface {
 	UpdateRole(ctx context.Context, req *UpdateProjectUserRequest, opts ...ScopeOption) (*GetProjectUserResponse, error)
 
 	Remove(ctx context.Context, opts ...ScopeOption) error
+}
+
+
+TYPE RestoreDatabaseRequest
+type RestoreDatabaseRequest struct {
+	BackupID string `json:"backup_id"`
 }
 
 

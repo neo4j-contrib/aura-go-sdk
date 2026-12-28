@@ -88,6 +88,10 @@ type DatabaseService interface {
 	// standalone database. Promotion cannot be undone, and it completes
 	// asynchronously.
 	Promote(ctx context.Context, opts ...ScopeOption) (*GetDatabaseResponse, error)
+	// Restore restores the database selected by the scope options from the
+	// backup named in req; the request body precedes the options. The restore
+	// is asynchronous: poll Get to track progress.
+	Restore(ctx context.Context, req *RestoreDatabaseRequest, opts ...ScopeOption) error
 }
 
 // DatabaseBackupService defines operations for managing Aura database backups.
