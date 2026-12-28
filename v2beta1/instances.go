@@ -418,6 +418,31 @@ func (s *instanceService) Delete(ctx context.Context, opts ...ScopeOption) (*Del
 	return &result, nil
 }
 
+// CreateRestorePoint requests a whole-instance backup of the instance selected
+// by the scope options: the system database and every user database. The API
+// schedules the backup and answers 202 with no body; GetRestorePoint then shows
+// the result. Only multi-database instances with multi-database backup and
+// restore enabled support it.
+func (s *instanceService) CreateRestorePoint(ctx context.Context, opts ...ScopeOption) error {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
+		return err
+	}
+
+	s.logger.InfoContext(ctx, "creating instance restore point", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
+
+	if _, err := s.api.Post(ctx, utils.InstanceBackupsPath(sc.orgID, sc.projectID, sc.instanceID), ""); err != nil {
+		s.logger.ErrorContext(ctx, "failed to create instance restore point", slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
+		return err
+	}
+
+	s.logger.InfoContext(ctx, "instance restore point scheduled", slog.String("instanceID", sc.instanceID))
+	return nil
+}
+
 // GetRestorePoint retrieves the restore point for an instance at or before the given time.
 func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time.Time, opts ...ScopeOption) (*GetRestorePointResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)

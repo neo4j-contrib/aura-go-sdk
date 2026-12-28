@@ -339,6 +339,20 @@ fmt.Printf("Resuming: %s status: %s\n", instance.Data.Name, instance.Data.Status
 // paused instance can be resumed.
 ```
 
+### Create an Instance Restore Point
+
+```go
+ctx := context.Background()
+
+err := client.Instances.CreateRestorePoint(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("a1b2c3d4"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+// Backs up the system database and every user database. Multi-database
+// instances with multi-database backup and restore enabled only. The backup is
+// asynchronous: GetRestorePoint shows the new restore point once it is taken.
+```
+
 ### Get an Instance's Restore Point
 
 ```go
