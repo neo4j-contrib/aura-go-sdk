@@ -31,6 +31,9 @@ type ProjectService interface {
 	Update(ctx context.Context, req *UpdateProjectRequest, opts ...ScopeOption) (*GetProjectResponse, error)
 	// Delete removes a specific project selected by the scope options.
 	Delete(ctx context.Context, opts ...ScopeOption) error
+	// Restore restores a project selected by the scope options from its
+	// pending-deletion state. It requires the organization-admin role.
+	Restore(ctx context.Context, opts ...ScopeOption) (*GetProjectResponse, error)
 }
 
 // InstanceService defines operations for managing Aura instances within a project.
