@@ -23,7 +23,7 @@ func pathSafe(s string) bool {
 // idConstructors lists every RequiredID constructor in validate_id.go. A new
 // id type adds a row here (ADR-0014).
 var idConstructors = []func(string) RequiredID{
-	OrganizationID, ProjectID, InstanceID, DatabaseID, DatabaseBackupID, DatabaseBackupIDInRequest, UserID, InviteID,
+	OrganizationID, ProjectID, InstanceID, DatabaseID, DatabaseBackupID, DatabaseBackupIDInRequest, UserID, InviteID, IPFilterID,
 }
 
 // v1Counterparts pairs each v1 validator with the v2beta1 constructor that
@@ -54,6 +54,7 @@ const fuzzUUID, fuzzShortID = "11111111-1111-1111-1111-111111111111", "a1b2c3d4"
 var leafPaths = []leafPath{
 	{"SingleOrgPath", OrganizationID, SingleOrgPath, 2},
 	{"SingleInvitePath", InviteID, func(id string) string { return SingleInvitePath(fuzzUUID, id) }, 4},
+	{"SingleIPFilterPath", IPFilterID, func(id string) string { return SingleIPFilterPath(fuzzUUID, id) }, 4},
 	{"SingleOrgUserPath", UserID, func(id string) string { return SingleOrgUserPath(fuzzUUID, id) }, 4},
 	{"SingleProjectPath", ProjectID, func(id string) string { return SingleProjectPath(fuzzUUID, id) }, 4},
 	{"SingleProjectUserPath", UserID, func(id string) string { return SingleProjectUserPath(fuzzUUID, fuzzUUID, id) }, 6},

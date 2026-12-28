@@ -38,6 +38,16 @@ func SingleInvitePath(orgID, inviteID string) string {
 	return resourcePath("organizations", orgID, "invites", inviteID)
 }
 
+// IPFiltersPath returns the endpoint path for an org's IP filters
+func IPFiltersPath(orgID string) string {
+	return resourcePath("organizations", orgID, "ip-filters")
+}
+
+// SingleIPFilterPath returns the endpoint path for a single org IP filter
+func SingleIPFilterPath(orgID, ipFilterID string) string {
+	return resourcePath("organizations", orgID, "ip-filters", ipFilterID)
+}
+
 // OrgUsersPath returns the endpoint path for org users
 func OrgUsersPath(orgID string) string {
 	return resourcePath("organizations", orgID, "users")

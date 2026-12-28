@@ -209,3 +209,29 @@ func ExampleWithOrg() {
 	// Output:
 	// organization ID is required: provide it via the WithOrg call option or WithDefaultOrg client option
 }
+
+// IPFilterService.Create takes its request body first; the organization comes
+// from the client default.
+func ExampleIPFilterService_Create() {
+	srv := exampleServer()
+	defer srv.Close()
+
+	client, err := v2beta1.NewClient(
+		v2beta1.WithCredentials("client-id", "client-secret"),
+		v2beta1.WithInsecureBaseURL(srv.URL),
+		v2beta1.WithDefaultOrg(exampleOrg),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	_, err = client.IPFilters.Create(context.Background(), &v2beta1.CreateIPFilterRequest{
+		Name:      "office",
+		AllowList: []v2beta1.IPFilterAllowListEntry{{Address: "203.0.113.0", PrefixLen: 24}},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Output:
+	// POST /v2beta1/organizations/11111111-1111-1111-1111-111111111111/ip-filters
+}
