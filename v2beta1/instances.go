@@ -108,34 +108,6 @@ type GetInstanceResponse struct {
 	Data InstanceDetails `json:"data"`
 }
 
-// RestorePointBackup holds backup metadata for a restore point.
-type RestorePointBackup struct {
-	CreatedAt time.Time `json:"created_at"`
-	ID        string    `json:"id,omitempty"`
-}
-
-// RestorePointSystemDatabase holds the system database restore point entry.
-type RestorePointSystemDatabase struct {
-	Backup *RestorePointBackup `json:"backup"`
-}
-
-// RestorePointUserDatabase holds a user database restore point entry.
-type RestorePointUserDatabase struct {
-	DatabaseID string              `json:"database_id"`
-	Backup     *RestorePointBackup `json:"backup"`
-}
-
-// InstanceRestorePoint represents the restore point for an instance.
-type InstanceRestorePoint struct {
-	SystemDatabase RestorePointSystemDatabase `json:"system_database"`
-	UserDatabases  []RestorePointUserDatabase `json:"user_databases"`
-}
-
-// GetRestorePointResponse wraps the restore point returned by the API.
-type GetRestorePointResponse struct {
-	Data InstanceRestorePoint `json:"data"`
-}
-
 // CreateInstanceRequest holds the fields required to provision a new instance.
 type CreateInstanceRequest struct {
 	Name           string             `json:"name"`
@@ -182,6 +154,34 @@ type UpdateInstanceRequest struct {
 // DeleteInstanceResponse wraps the response returned when an instance is deleted.
 type DeleteInstanceResponse struct {
 	Data InstanceDetails `json:"data"`
+}
+
+// RestorePointBackup holds backup metadata for a restore point.
+type RestorePointBackup struct {
+	CreatedAt time.Time `json:"created_at"`
+	ID        string    `json:"id,omitempty"`
+}
+
+// RestorePointSystemDatabase holds the system database restore point entry.
+type RestorePointSystemDatabase struct {
+	Backup *RestorePointBackup `json:"backup"`
+}
+
+// RestorePointUserDatabase holds a user database restore point entry.
+type RestorePointUserDatabase struct {
+	DatabaseID string              `json:"database_id"`
+	Backup     *RestorePointBackup `json:"backup"`
+}
+
+// InstanceRestorePoint represents the restore point for an instance.
+type InstanceRestorePoint struct {
+	SystemDatabase RestorePointSystemDatabase `json:"system_database"`
+	UserDatabases  []RestorePointUserDatabase `json:"user_databases"`
+}
+
+// GetRestorePointResponse wraps the restore point returned by the API.
+type GetRestorePointResponse struct {
+	Data InstanceRestorePoint `json:"data"`
 }
 
 // RestoreInstanceRequest selects the restore point to restore an instance to.
