@@ -165,7 +165,10 @@ func TestDatabaseService_Promote_PerCallOverride(t *testing.T) {
 func TestDatabaseService_Promote_LastOptionWins(t *testing.T) {
 	mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusAccepted, Body: []byte(promoteBody)}}
 
-	_, err := createTestDatabaseService(mock).Promote(context.Background(), append(promoteScope()[:3], WithDatabase("aaaaaaaa"), WithDatabase(promoteDatabase))...)
+	_, err := createTestDatabaseService(mock).Promote(context.Background(),
+		WithOrg(promoteOrg), WithProject(promoteProject), WithInstance(promoteInstance),
+		WithDatabase("aaaaaaaa"), WithDatabase(promoteDatabase),
+	)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}

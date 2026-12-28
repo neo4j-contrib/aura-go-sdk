@@ -118,29 +118,8 @@ func (s *databaseService) Get(ctx context.Context, opts ...ScopeOption) (*GetDat
 		slog.String("databaseID", sc.databaseID),
 	)
 
-	path := utils.SingleDatabasePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID)
-	resp, err := s.api.Get(ctx, path)
-	if err != nil {
-		s.logger.ErrorContext(ctx, "failed to get database",
-			slog.String("instanceID", sc.instanceID),
-			slog.String("databaseID", sc.databaseID),
-			slog.String("error", err.Error()),
-		)
-		return nil, err
-	}
-
-	var result GetDatabaseResponse
-	if err := json.Unmarshal(resp.Body, &result); err != nil {
-		s.logger.ErrorContext(ctx, "failed to unmarshal get database response", slog.String("error", err.Error()))
-		return nil, err
-	}
-
-	s.logger.DebugContext(ctx, "database retrieved successfully",
-		slog.String("instanceID", sc.instanceID),
-		slog.String("databaseID", sc.databaseID),
-	)
-
-	return &result, nil
+	resp, err := s.api.Get(ctx, utils.SingleDatabasePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID))
+	return s.databaseResult(ctx, "get", slog.LevelDebug, sc, resp, err)
 }
 
 // Create provisions a new database for the instance selected by the scope options.
@@ -258,8 +237,17 @@ func (s *databaseService) Promote(ctx context.Context, opts ...ScopeOption) (*Ge
 	)
 
 	resp, err := s.api.Post(ctx, utils.DatabasePromotePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID), "")
+	return s.databaseResult(ctx, "promote", slog.LevelInfo, sc, resp, err)
+}
+
+// databaseResult finishes an operation that answers with a single database: it
+// logs and returns a request error, or decodes the response into a
+// GetDatabaseResponse and logs success at the given level (Debug for reads,
+// Info for mutations).
+func (s *databaseService) databaseResult(ctx context.Context, operation string, level slog.Level, sc requestScope, resp *api.Response, err error) (*GetDatabaseResponse, error) {
 	if err != nil {
-		s.logger.ErrorContext(ctx, "failed to promote database",
+		s.logger.ErrorContext(ctx, "database operation failed",
+			slog.String("operation", operation),
 			slog.String("instanceID", sc.instanceID),
 			slog.String("databaseID", sc.databaseID),
 			slog.String("error", err.Error()),
@@ -269,11 +257,12 @@ func (s *databaseService) Promote(ctx context.Context, opts ...ScopeOption) (*Ge
 
 	var result GetDatabaseResponse
 	if err := json.Unmarshal(resp.Body, &result); err != nil {
-		s.logger.ErrorContext(ctx, "failed to unmarshal promote database response", slog.String("error", err.Error()))
+		s.logger.ErrorContext(ctx, "failed to unmarshal database response", slog.String("operation", operation), slog.String("error", err.Error()))
 		return nil, err
 	}
 
-	s.logger.InfoContext(ctx, "database promotion accepted",
+	s.logger.Log(ctx, level, "database operation succeeded",
+		slog.String("operation", operation),
 		slog.String("instanceID", sc.instanceID),
 		slog.String("databaseID", sc.databaseID),
 	)
