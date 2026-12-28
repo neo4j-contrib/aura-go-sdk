@@ -82,6 +82,12 @@ func InstanceRestorePointPath(orgID, projectID, instanceID string, latestBefore 
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "restore-point") + "?" + q.Encode()
 }
 
+// InstanceBackupsPath returns the endpoint path for requesting a whole-instance
+// backup, which creates a restore point
+func InstanceBackupsPath(orgID, projectID, instanceID string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "backups")
+}
+
 // InstancePausePath returns the endpoint path for pausing an instance
 func InstancePausePath(orgID, projectID, instanceID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "pause")

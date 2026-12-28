@@ -264,6 +264,8 @@ type InstanceService interface {
 
 	Delete(ctx context.Context, opts ...ScopeOption) (*DeleteInstanceResponse, error)
 
+	CreateRestorePoint(ctx context.Context, opts ...ScopeOption) error
+
 	GetRestorePoint(ctx context.Context, latestBefore time.Time, opts ...ScopeOption) (*GetRestorePointResponse, error)
 
 	Pause(ctx context.Context, opts ...ScopeOption) (*GetInstanceResponse, error)

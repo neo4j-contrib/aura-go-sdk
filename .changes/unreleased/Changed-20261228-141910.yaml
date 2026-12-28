@@ -1,0 +1,3 @@
+kind: Changed
+body: 'v2beta1: Add InstanceService.CreateRestorePoint, which requests a whole-instance backup'
+time: 2026-12-28T14:19:10.225207Z

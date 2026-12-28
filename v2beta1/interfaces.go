@@ -51,6 +51,10 @@ type InstanceService interface {
 	Update(ctx context.Context, req *UpdateInstanceRequest, opts ...ScopeOption) (*GetInstanceResponse, error)
 	// Delete removes a specific instance selected by the scope options.
 	Delete(ctx context.Context, opts ...ScopeOption) (*DeleteInstanceResponse, error)
+	// CreateRestorePoint requests a whole-instance backup of the instance
+	// selected by the scope options, creating a restore point. The backup is
+	// asynchronous. Only multi-database instances support it.
+	CreateRestorePoint(ctx context.Context, opts ...ScopeOption) error
 	// GetRestorePoint retrieves the restore point for an instance at or before the given time.
 	GetRestorePoint(ctx context.Context, latestBefore time.Time, opts ...ScopeOption) (*GetRestorePointResponse, error)
 	// Pause pauses the instance selected by the scope options. The pause is
