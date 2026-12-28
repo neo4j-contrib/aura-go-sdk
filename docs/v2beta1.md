@@ -209,6 +209,22 @@ if err != nil {
 }
 ```
 
+### Restore a Project Pending Deletion
+
+```go
+ctx := context.Background()
+
+project, err := client.Projects.Restore(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Restored project: %s\n", project.Data.Name)
+// Only a project pending deletion can be restored; any other answers 409. The
+// project is active when the call returns, its resources are reactivated
+// asynchronously and their billing resumes. Requires the organization-admin role.
+```
+
 ## v2beta1 Instance Operations
 
 ### List Instances

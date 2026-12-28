@@ -58,6 +58,12 @@ func SingleProjectPath(orgID, projectID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID)
 }
 
+// ProjectRestorePath returns the endpoint path for restoring a project that is
+// pending deletion
+func ProjectRestorePath(orgID, projectID string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "restore")
+}
+
 // InstancesPath returns the endpoint path for instances in an org/project
 func InstancesPath(orgID, projectID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances")

@@ -1,0 +1,3 @@
+kind: Changed
+body: 'v2beta1: Add ProjectService.Restore, which restores a project pending deletion'
+time: 2026-12-28T14:18:08.509025Z

@@ -246,3 +246,38 @@ func (s *projectService) Delete(ctx context.Context, opts ...ScopeOption) error 
 	s.logger.InfoContext(ctx, "project deleted successfully", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID))
 	return nil
 }
+
+// Restore restores the project selected by the scope options from its
+// pending-deletion state. The project is active again when the call returns;
+// the resources within it are reactivated asynchronously, and their billing
+// resumes. It requires the organization-admin role.
+func (s *projectService) Restore(ctx context.Context, opts ...ScopeOption) (*GetProjectResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	sc := resolveScope(s.defaultScope, opts)
+
+	if err := utils.Validate(ctx, s.logger,
+		utils.OrganizationID(sc.orgID),
+		utils.ProjectID(sc.projectID),
+	); err != nil {
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "restoring project", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID))
+
+	resp, err := s.api.Post(ctx, utils.ProjectRestorePath(sc.orgID, sc.projectID), "")
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to restore project", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	var result GetProjectResponse
+	if err := json.Unmarshal(resp.Body, &result); err != nil {
+		s.logger.ErrorContext(ctx, "failed to unmarshal restore project response", slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "project restored", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID))
+	return &result, nil
+}
