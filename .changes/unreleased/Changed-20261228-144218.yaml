@@ -1,0 +1,3 @@
+kind: Changed
+body: 'v2beta1: Add InstanceService.GetIPFilter, which returns the IP filter applied to an instance, wrapped in Data like the other responses, with its new IPFilter, InstanceIPFilter and GetInstanceIPFilterResponse types'
+time: 2026-12-28T14:42:18.369336Z

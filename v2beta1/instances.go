@@ -443,6 +443,43 @@ func (s *instanceService) CreateRestorePoint(ctx context.Context, opts ...ScopeO
 	return nil
 }
 
+// GetIPFilter returns the IP filter applied to the instance selected by the
+// scope options, with its status on that instance, in Data. The API sends the
+// filter with no data envelope; this method adds one so the response has the
+// same shape as the others. It returns nil and no error
+// when the API answers with an empty body, which this method treats as no
+// filter being applied.
+func (s *instanceService) GetIPFilter(ctx context.Context, opts ...ScopeOption) (*GetInstanceIPFilterResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	sc, err := s.instanceScope(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	s.logger.DebugContext(ctx, "getting instance IP filter", slog.String("orgID", sc.orgID), slog.String("projectID", sc.projectID), slog.String("instanceID", sc.instanceID))
+
+	resp, err := s.api.Get(ctx, utils.InstanceIPFiltersPath(sc.orgID, sc.projectID, sc.instanceID))
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to get instance IP filter", slog.String("instanceID", sc.instanceID), slog.String("error", err.Error()))
+		return nil, err
+	}
+	if len(resp.Body) == 0 {
+		s.logger.DebugContext(ctx, "no IP filter applied to instance", slog.String("instanceID", sc.instanceID))
+		return nil, nil
+	}
+
+	var filter InstanceIPFilter
+	if err := json.Unmarshal(resp.Body, &filter); err != nil {
+		s.logger.ErrorContext(ctx, "failed to unmarshal instance IP filter response", slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	s.logger.DebugContext(ctx, "instance IP filter retrieved", slog.String("instanceID", sc.instanceID), slog.String("ipFilterID", filter.ID))
+	return &GetInstanceIPFilterResponse{Data: filter}, nil
+}
+
 // GetRestorePoint retrieves the restore point for an instance at or before the given time.
 func (s *instanceService) GetRestorePoint(ctx context.Context, latestBefore time.Time, opts ...ScopeOption) (*GetRestorePointResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)

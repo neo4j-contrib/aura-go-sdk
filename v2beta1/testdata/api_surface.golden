@@ -193,6 +193,12 @@ type GetDatabaseResponse struct {
 }
 
 
+TYPE GetInstanceIPFilterResponse
+type GetInstanceIPFilterResponse struct {
+	Data InstanceIPFilter `json:"data"`
+}
+
+
 TYPE GetInstanceResponse
 type GetInstanceResponse struct {
 	Data InstanceDetails `json:"data"`
@@ -233,6 +239,39 @@ TYPE GraphAnalyticsMode
 type GraphAnalyticsMode string
 
 
+TYPE IPFilter
+type IPFilter struct {
+	ID                string                   `json:"id"`
+	Name              string                   `json:"name"`
+	Description       string                   `json:"description,omitempty"`
+	OrganizationID    string                   `json:"organization_id"`
+	AllowList         []IPFilterAllowListEntry `json:"allow_list"`
+	FilteredEntities  IPFilterFilteredEntities `json:"filtered_entities"`
+	FilteringDisabled bool                     `json:"filtering_disabled"`
+	UpdatedAt         *time.Time               `json:"updated_at,omitempty"`
+}
+
+
+TYPE IPFilterAllowListEntry
+type IPFilterAllowListEntry struct {
+	Address     string `json:"address"`
+	PrefixLen   int    `json:"prefix_len"`
+	Description string `json:"description,omitempty"`
+}
+
+
+TYPE IPFilterFilteredEntities
+type IPFilterFilteredEntities struct {
+	Instances     []string `json:"instances,omitempty"`
+	Organizations []string `json:"organizations,omitempty"`
+	Projects      []string `json:"projects,omitempty"`
+}
+
+
+TYPE IPFilterStatus
+type IPFilterStatus string
+
+
 TYPE InstanceDetails
 type InstanceDetails struct {
 	ID              string             `json:"id"`
@@ -246,6 +285,13 @@ type InstanceDetails struct {
 	GraphAnalytics  GraphAnalyticsMode `json:"graph_analytics"`
 	VectorOptimised bool               `json:"vector_optimized"`
 	MultiDatabase   bool               `json:"multi_database"`
+}
+
+
+TYPE InstanceIPFilter
+type InstanceIPFilter struct {
+	IPFilter
+	Status IPFilterStatus `json:"status"`
 }
 
 
@@ -269,6 +315,8 @@ type InstanceService interface {
 	Delete(ctx context.Context, opts ...ScopeOption) (*DeleteInstanceResponse, error)
 
 	CreateRestorePoint(ctx context.Context, opts ...ScopeOption) error
+
+	GetIPFilter(ctx context.Context, opts ...ScopeOption) (*GetInstanceIPFilterResponse, error)
 
 	GetRestorePoint(ctx context.Context, latestBefore time.Time, opts ...ScopeOption) (*GetRestorePointResponse, error)
 
