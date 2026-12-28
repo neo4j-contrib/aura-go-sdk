@@ -110,8 +110,8 @@ type GetInstanceResponse struct {
 
 // RestorePointBackup holds backup metadata for a restore point.
 type RestorePointBackup struct {
-	CreatedAt string `json:"created_at"`
-	ID        string `json:"id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	ID        string    `json:"id,omitempty"`
 }
 
 // RestorePointSystemDatabase holds the system database restore point entry.
