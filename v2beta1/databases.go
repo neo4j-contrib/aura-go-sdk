@@ -106,14 +106,8 @@ func (s *databaseService) Get(ctx context.Context, opts ...ScopeOption) (*GetDat
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-		utils.DatabaseID(sc.databaseID),
-	); err != nil {
+	sc, err := s.databaseScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -198,14 +192,8 @@ func (s *databaseService) Delete(ctx context.Context, opts ...ScopeOption) (*Del
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-		utils.DatabaseID(sc.databaseID),
-	); err != nil {
+	sc, err := s.databaseScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -247,4 +235,60 @@ func (s *databaseService) Delete(ctx context.Context, opts ...ScopeOption) (*Del
 	)
 
 	return &result, nil
+}
+
+// Promote promotes the replica database selected by the scope options to a
+// standalone database: it stops replicating from its upstream database and
+// starts accepting writes. Promotion cannot be undone. The API answers 202
+// while the promotion completes asynchronously.
+func (s *databaseService) Promote(ctx context.Context, opts ...ScopeOption) (*GetDatabaseResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	sc, err := s.databaseScope(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "promoting database",
+		slog.String("orgID", sc.orgID),
+		slog.String("projectID", sc.projectID),
+		slog.String("instanceID", sc.instanceID),
+		slog.String("databaseID", sc.databaseID),
+	)
+
+	resp, err := s.api.Post(ctx, utils.DatabasePromotePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID), "")
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to promote database",
+			slog.String("instanceID", sc.instanceID),
+			slog.String("databaseID", sc.databaseID),
+			slog.String("error", err.Error()),
+		)
+		return nil, err
+	}
+
+	var result GetDatabaseResponse
+	if err := json.Unmarshal(resp.Body, &result); err != nil {
+		s.logger.ErrorContext(ctx, "failed to unmarshal promote database response", slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "database promotion accepted",
+		slog.String("instanceID", sc.instanceID),
+		slog.String("databaseID", sc.databaseID),
+	)
+	return &result, nil
+}
+
+// databaseScope resolves the scope for an operation on a single database and
+// validates the org, project, instance and database it needs.
+func (s *databaseService) databaseScope(ctx context.Context, opts []ScopeOption) (requestScope, error) {
+	sc := resolveScope(s.defaultScope, opts)
+	err := utils.Validate(ctx, s.logger,
+		utils.OrganizationID(sc.orgID),
+		utils.ProjectID(sc.projectID),
+		utils.InstanceID(sc.instanceID),
+		utils.DatabaseID(sc.databaseID),
+	)
+	return sc, err
 }

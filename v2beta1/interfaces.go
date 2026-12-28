@@ -84,6 +84,10 @@ type DatabaseService interface {
 	Create(ctx context.Context, opts ...ScopeOption) (*CreateDatabaseResponse, error)
 	// Delete removes a database selected by the scope options from an instance.
 	Delete(ctx context.Context, opts ...ScopeOption) (*DeleteDatabaseResponse, error)
+	// Promote promotes the replica database selected by the scope options to a
+	// standalone database. Promotion cannot be undone, and it completes
+	// asynchronously.
+	Promote(ctx context.Context, opts ...ScopeOption) (*GetDatabaseResponse, error)
 }
 
 // DatabaseBackupService defines operations for managing Aura database backups.

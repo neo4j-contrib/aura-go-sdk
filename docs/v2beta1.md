@@ -455,6 +455,23 @@ if err != nil {
 fmt.Printf("Deleted database: %s\n", result.Data.ID)
 ```
 
+### Promote a Replica Database
+
+```go
+ctx := context.Background()
+
+// ⚠️ WARNING: Promotion cannot be undone!
+result, err := client.Databases.Promote(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("abcdef01"), v2beta1.WithDatabase("12345678"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Promoting database: %s\n", result.Data.ID)
+// The database stops replicating from its upstream database and starts
+// accepting writes. A database that is not a replica answers 409. The promotion
+// is asynchronous: poll client.Databases.Get to follow it.
+```
+
 ## v2beta1 Database Backup Operations
 > **Note:** This may get truncated to just client.Backups.  Not entirely sold on client.DatabaseBackups which is a bit jarring.  And we've already got client.snaphots. 
 > Just store away that the naming here could alter in the future

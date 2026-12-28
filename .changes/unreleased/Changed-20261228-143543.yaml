@@ -1,0 +1,3 @@
+kind: Changed
+body: 'v2beta1: Add DatabaseService.Promote, which promotes a replica database to a standalone database'
+time: 2026-12-28T14:35:43.622185Z
