@@ -154,6 +154,8 @@ type DatabaseService interface {
 	Create(ctx context.Context, opts ...ScopeOption) (*CreateDatabaseResponse, error)
 
 	Delete(ctx context.Context, opts ...ScopeOption) (*DeleteDatabaseResponse, error)
+
+	Promote(ctx context.Context, opts ...ScopeOption) (*GetDatabaseResponse, error)
 }
 
 

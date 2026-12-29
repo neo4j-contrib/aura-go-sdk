@@ -106,14 +106,8 @@ func (s *databaseService) Get(ctx context.Context, opts ...ScopeOption) (*GetDat
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-		utils.DatabaseID(sc.databaseID),
-	); err != nil {
+	sc, err := s.databaseScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -124,29 +118,8 @@ func (s *databaseService) Get(ctx context.Context, opts ...ScopeOption) (*GetDat
 		slog.String("databaseID", sc.databaseID),
 	)
 
-	path := utils.SingleDatabasePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID)
-	resp, err := s.api.Get(ctx, path)
-	if err != nil {
-		s.logger.ErrorContext(ctx, "failed to get database",
-			slog.String("instanceID", sc.instanceID),
-			slog.String("databaseID", sc.databaseID),
-			slog.String("error", err.Error()),
-		)
-		return nil, err
-	}
-
-	var result GetDatabaseResponse
-	if err := json.Unmarshal(resp.Body, &result); err != nil {
-		s.logger.ErrorContext(ctx, "failed to unmarshal get database response", slog.String("error", err.Error()))
-		return nil, err
-	}
-
-	s.logger.DebugContext(ctx, "database retrieved successfully",
-		slog.String("instanceID", sc.instanceID),
-		slog.String("databaseID", sc.databaseID),
-	)
-
-	return &result, nil
+	resp, err := s.api.Get(ctx, utils.SingleDatabasePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID))
+	return s.databaseResult(ctx, opGetDatabase, sc, resp, err)
 }
 
 // Create provisions a new database for the instance selected by the scope options.
@@ -198,14 +171,8 @@ func (s *databaseService) Delete(ctx context.Context, opts ...ScopeOption) (*Del
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	sc := resolveScope(s.defaultScope, opts)
-
-	if err := utils.Validate(ctx, s.logger,
-		utils.OrganizationID(sc.orgID),
-		utils.ProjectID(sc.projectID),
-		utils.InstanceID(sc.instanceID),
-		utils.DatabaseID(sc.databaseID),
-	); err != nil {
+	sc, err := s.databaseScope(ctx, opts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -247,4 +214,81 @@ func (s *databaseService) Delete(ctx context.Context, opts ...ScopeOption) (*Del
 	)
 
 	return &result, nil
+}
+
+// Promote promotes the replica database selected by the scope options to a
+// standalone database: it stops replicating from its upstream database and
+// starts accepting writes. Promotion cannot be undone. The API answers 202
+// while the promotion completes asynchronously.
+func (s *databaseService) Promote(ctx context.Context, opts ...ScopeOption) (*GetDatabaseResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	sc, err := s.databaseScope(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	s.logger.InfoContext(ctx, "promoting database",
+		slog.String("orgID", sc.orgID),
+		slog.String("projectID", sc.projectID),
+		slog.String("instanceID", sc.instanceID),
+		slog.String("databaseID", sc.databaseID),
+	)
+
+	resp, err := s.api.Post(ctx, utils.DatabasePromotePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID), "")
+	return s.databaseResult(ctx, opPromoteDatabase, sc, resp, err)
+}
+
+// databaseOp names an operation that answers with a single database, together
+// with the level its success is logged at: Debug for reads, Info for mutations.
+type databaseOp struct {
+	name  string
+	level slog.Level
+}
+
+var (
+	opGetDatabase     = databaseOp{name: "get", level: slog.LevelDebug}
+	opPromoteDatabase = databaseOp{name: "promote", level: slog.LevelInfo}
+)
+
+// databaseResult finishes an operation that answers with a single database: it
+// logs and returns a request error, or decodes the response into a
+// GetDatabaseResponse and logs success at the operation's level.
+func (s *databaseService) databaseResult(ctx context.Context, op databaseOp, sc requestScope, resp *api.Response, err error) (*GetDatabaseResponse, error) {
+	if err != nil {
+		s.logger.ErrorContext(ctx, "database operation failed",
+			slog.String("operation", op.name),
+			slog.String("instanceID", sc.instanceID),
+			slog.String("databaseID", sc.databaseID),
+			slog.String("error", err.Error()),
+		)
+		return nil, err
+	}
+
+	var result GetDatabaseResponse
+	if err := json.Unmarshal(resp.Body, &result); err != nil {
+		s.logger.ErrorContext(ctx, "failed to unmarshal database response", slog.String("operation", op.name), slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	s.logger.Log(ctx, op.level, "database operation succeeded",
+		slog.String("operation", op.name),
+		slog.String("instanceID", sc.instanceID),
+		slog.String("databaseID", sc.databaseID),
+	)
+	return &result, nil
+}
+
+// databaseScope resolves the scope for an operation on a single database and
+// validates the org, project, instance and database it needs.
+func (s *databaseService) databaseScope(ctx context.Context, opts []ScopeOption) (requestScope, error) {
+	sc := resolveScope(s.defaultScope, opts)
+	err := utils.Validate(ctx, s.logger,
+		utils.OrganizationID(sc.orgID),
+		utils.ProjectID(sc.projectID),
+		utils.InstanceID(sc.instanceID),
+		utils.DatabaseID(sc.databaseID),
+	)
+	return sc, err
 }
