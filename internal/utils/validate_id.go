@@ -82,7 +82,7 @@ func DatabaseID(value string) RequiredID {
 		Name:       "database ID",
 		Value:      value,
 		Pattern:    shortIDPattern,
-		MissingMsg: "database ID is required",
+		MissingMsg: "database ID is required: provide it via the WithDatabase call option",
 		InvalidMsg: "database ID must be an 8-character hex string formatted as xxxxxxxx",
 	}
 }
@@ -92,7 +92,7 @@ func DatabaseID(value string) RequiredID {
 // is "backup-5678"), unlike the v1 snapshot ID, which is a UUID.
 func DatabaseBackupID(value string) RequiredID {
 	return RequiredID{
-		Name:       "backup ID",
+		Name:       "database backup ID",
 		Value:      value,
 		Pattern:    opaquePattern,
 		MissingMsg: "database backup ID is required: provide it via the WithBackup call option",
@@ -116,7 +116,7 @@ func UserID(value string) RequiredID {
 		Name:       "user ID",
 		Value:      value,
 		Pattern:    uuidPattern,
-		MissingMsg: "user ID is required",
+		MissingMsg: "user ID is required: provide it via the WithUser call option",
 		InvalidMsg: "user ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 	}
 }
@@ -127,7 +127,7 @@ func InviteID(value string) RequiredID {
 		Name:       "invite ID",
 		Value:      value,
 		Pattern:    uuidPattern,
-		MissingMsg: "invite ID is required",
+		MissingMsg: "invite ID is required: provide it via the WithInvite call option",
 		InvalidMsg: "invite ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 	}
 }

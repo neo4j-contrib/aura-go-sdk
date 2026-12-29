@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'v2beta1: The missing database, user and invite ID errors now name the option that supplies them (WithDatabase, WithUser, WithInvite), like the other IDs'
+time: 2026-12-29T13:25:13.700643Z
