@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,27 +65,31 @@ func TestDatabaseGetBackup_Success(t *testing.T) {
 }
 
 // TestDatabaseGetBackup_InvalidShortID covers the instance and database IDs,
-// which share the short-ID format and so one case table. Each field lists its
-// full option set, with the bad value in that field and valid values elsewhere.
+// which share the short-ID format and so one case table. Each case passes a
+// valid base scope and then the bad value for one field, which wins because
+// later options override earlier ones.
 func TestDatabaseGetBackup_InvalidShortID(t *testing.T) {
-	const (
-		orgID      = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-		projectID  = "11111111-2222-3333-4444-555555555555"
-		instanceID = "abcdef01"
-		databaseID = "12345678"
-		backupID   = "dddddddd-eeee-ffff-0000-111111111111"
-	)
+	const shortRule = "must be an 8-character hex string formatted as xxxxxxxx"
+	base := []ScopeOption{
+		WithOrg("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
+		WithProject("11111111-2222-3333-4444-555555555555"),
+		WithInstance("abcdef01"),
+		WithDatabase("12345678"),
+		WithBackup("backup-5678"),
+	}
 
 	fields := []struct {
-		field string
-		opts  func(bad string) []ScopeOption
+		field       string
+		with        func(string) ScopeOption
+		wantMissing string
+		wantInvalid string
 	}{
-		{"instance", func(bad string) []ScopeOption {
-			return []ScopeOption{WithOrg(orgID), WithProject(projectID), WithInstance(bad), WithDatabase(databaseID), WithBackup(backupID)}
-		}},
-		{"database", func(bad string) []ScopeOption {
-			return []ScopeOption{WithOrg(orgID), WithProject(projectID), WithInstance(instanceID), WithDatabase(bad), WithBackup(backupID)}
-		}},
+		{"instance", WithInstance,
+			"instance ID is required: provide it via the WithInstance call option or WithDefaultInstance client option",
+			"instance ID " + shortRule},
+		{"database", WithDatabase,
+			"database ID is required: provide it via the WithDatabase call option",
+			"database ID " + shortRule},
 	}
 	values := []struct {
 		name  string
@@ -102,13 +107,15 @@ func TestDatabaseGetBackup_InvalidShortID(t *testing.T) {
 				mock := &mockAPIService{}
 				service := createTestDatabaseBackupService(mock)
 
-				result, err := service.Get(context.Background(), f.opts(v.value)...)
+				opts := append(slices.Clone(base), f.with(v.value))
+				result, err := service.Get(context.Background(), opts...)
 
-				if err == nil {
-					t.Fatalf("expected error for invalid %s ID, got nil", f.field)
+				want := f.wantInvalid
+				if v.value == "" {
+					want = f.wantMissing
 				}
-				if !strings.Contains(err.Error(), f.field+" ID") {
-					t.Errorf("error %q does not name the %s ID", err.Error(), f.field)
+				if err == nil || err.Error() != want {
+					t.Fatalf("error = %v, want %q", err, want)
 				}
 				if result != nil {
 					t.Error("expected nil result on error")

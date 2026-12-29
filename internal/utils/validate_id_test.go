@@ -15,15 +15,17 @@ func testValidateLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-// TestUUIDIDs_Validate covers empty, malformed, and valid cases for the
-// constructors that take a long-form UUID, which share one case table.
-func TestUUIDIDs_Validate(t *testing.T) {
+// TestUUIDShapeIDs_Validate covers empty, malformed, and valid cases for every
+// constructor of uuidShape, which share one case table.
+func TestUUIDShapeIDs_Validate(t *testing.T) {
 	ctx := context.Background()
 	logger := testValidateLogger()
 
 	constructors := map[string]func(string) RequiredID{
-		"UserID":   UserID,
-		"InviteID": InviteID,
+		"OrganizationID": OrganizationID,
+		"ProjectID":      ProjectID,
+		"UserID":         UserID,
+		"InviteID":       InviteID,
 	}
 	tests := []struct {
 		name    string
@@ -50,50 +52,6 @@ func TestUUIDIDs_Validate(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// TestUserID_ErrorMessages checks that empty and invalid values produce distinct messages.
-func TestUserID_ErrorMessages(t *testing.T) {
-	ctx := context.Background()
-	logger := testValidateLogger()
-
-	err := Validate(ctx, logger, UserID(""))
-	if err == nil {
-		t.Fatal("expected error for empty user ID")
-	}
-	if err.Error() != "user ID is required: provide it via the WithUser call option" {
-		t.Errorf("unexpected missing message: %q", err.Error())
-	}
-
-	err = Validate(ctx, logger, UserID("not-a-uuid"))
-	if err == nil {
-		t.Fatal("expected error for malformed user ID")
-	}
-	if err.Error() != "user ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {
-		t.Errorf("unexpected invalid message: %q", err.Error())
-	}
-}
-
-// TestInviteID_ErrorMessages checks that empty and invalid values produce distinct messages.
-func TestInviteID_ErrorMessages(t *testing.T) {
-	ctx := context.Background()
-	logger := testValidateLogger()
-
-	err := Validate(ctx, logger, InviteID(""))
-	if err == nil {
-		t.Fatal("expected error for empty invite ID")
-	}
-	if err.Error() != "invite ID is required: provide it via the WithInvite call option" {
-		t.Errorf("unexpected missing message: %q", err.Error())
-	}
-
-	err = Validate(ctx, logger, InviteID("not-a-uuid"))
-	if err == nil {
-		t.Fatal("expected error for malformed invite ID")
-	}
-	if err.Error() != "invite ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {
-		t.Errorf("unexpected invalid message: %q", err.Error())
 	}
 }
 
@@ -136,49 +94,56 @@ func TestDatabaseBackupID_Validate(t *testing.T) {
 	}
 }
 
-// TestDatabaseBackupID_ErrorMessages checks that empty and invalid values
-// produce distinct messages, the missing one naming the WithBackup option.
-func TestDatabaseBackupID_ErrorMessages(t *testing.T) {
+// TestScopeIDs_ErrorMessages pins both messages of every scope ID: the missing
+// one names the option that supplies the ID, and the invalid one states its
+// shape's rule.
+func TestScopeIDs_ErrorMessages(t *testing.T) {
 	ctx := context.Background()
 	logger := testValidateLogger()
 
-	err := Validate(ctx, logger, DatabaseBackupID(""))
-	if err == nil {
-		t.Fatal("expected error for empty backup ID")
-	}
-	if err.Error() != "database backup ID is required: provide it via the WithBackup call option" {
-		t.Errorf("unexpected missing message: %q", err.Error())
+	const (
+		uuidRule  = "an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+		shortRule = "an 8-character hex string formatted as xxxxxxxx"
+	)
+	tests := []struct {
+		name        string
+		ctor        func(string) RequiredID
+		invalid     string
+		wantMissing string
+		wantInvalid string
+	}{
+		{"OrganizationID", OrganizationID, "not-a-uuid",
+			"organization ID is required: provide it via the WithOrg call option or WithDefaultOrg client option",
+			"organization ID must be " + uuidRule},
+		{"ProjectID", ProjectID, "not-a-uuid",
+			"project ID is required: provide it via the WithProject call option or WithDefaultProject client option",
+			"project ID must be " + uuidRule},
+		{"InstanceID", InstanceID, "inst0",
+			"instance ID is required: provide it via the WithInstance call option or WithDefaultInstance client option",
+			"instance ID must be " + shortRule},
+		{"DatabaseID", DatabaseID, "db0",
+			"database ID is required: provide it via the WithDatabase call option",
+			"database ID must be " + shortRule},
+		{"DatabaseBackupID", DatabaseBackupID, "backup/5678",
+			"database backup ID is required: provide it via the WithBackup call option",
+			"database backup ID must be 1 to 128 letters, digits, '-' or '_'"},
+		{"UserID", UserID, "not-a-uuid",
+			"user ID is required: provide it via the WithUser call option",
+			"user ID must be " + uuidRule},
+		{"InviteID", InviteID, "not-a-uuid",
+			"invite ID is required: provide it via the WithInvite call option",
+			"invite ID must be " + uuidRule},
 	}
 
-	err = Validate(ctx, logger, DatabaseBackupID("backup/5678"))
-	if err == nil {
-		t.Fatal("expected error for unsafe backup ID")
-	}
-	if err.Error() != "database backup ID must be 1 to 128 letters, digits, '-' or '_'" {
-		t.Errorf("unexpected invalid message: %q", err.Error())
-	}
-}
-
-// TestDatabaseID_ErrorMessages checks that empty and invalid values produce
-// distinct messages, the missing one naming the WithDatabase option.
-func TestDatabaseID_ErrorMessages(t *testing.T) {
-	ctx := context.Background()
-	logger := testValidateLogger()
-
-	err := Validate(ctx, logger, DatabaseID(""))
-	if err == nil {
-		t.Fatal("expected error for empty database ID")
-	}
-	if err.Error() != "database ID is required: provide it via the WithDatabase call option" {
-		t.Errorf("unexpected missing message: %q", err.Error())
-	}
-
-	err = Validate(ctx, logger, DatabaseID("db0"))
-	if err == nil {
-		t.Fatal("expected error for malformed database ID")
-	}
-	if err.Error() != "database ID must be an 8-character hex string formatted as xxxxxxxx" {
-		t.Errorf("unexpected invalid message: %q", err.Error())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := Validate(ctx, logger, tt.ctor("")); err == nil || err.Error() != tt.wantMissing {
+				t.Errorf("missing message = %v, want %q", err, tt.wantMissing)
+			}
+			if err := Validate(ctx, logger, tt.ctor(tt.invalid)); err == nil || err.Error() != tt.wantInvalid {
+				t.Errorf("invalid message = %v, want %q", err, tt.wantInvalid)
+			}
+		})
 	}
 }
 

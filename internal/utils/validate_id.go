@@ -55,18 +55,25 @@ type RequiredID struct {
 	InvalidMsg string         // error text if present but malformed
 }
 
-// newRequiredID builds every constructor's RequiredID, so the missing and
-// invalid messages share one wording: "<name> is required: <hint>" and
-// "<name> must be <shape rule>". The hint names the option that supplies the
-// ID, as the v2beta1 ID validation hints require.
-func newRequiredID(name, value string, shape idShape, hint string) RequiredID {
+// newRequiredID builds every constructor's RequiredID. The invalid message is
+// always "<name> must be <shape rule>"; the missing message is passed whole,
+// since a scope ID names its option (newScopeID) and a request-body ID names
+// its field.
+func newRequiredID(name, value string, shape idShape, missingMsg string) RequiredID {
 	return RequiredID{
 		Name:       name,
 		Value:      value,
 		Pattern:    shape.pattern,
-		MissingMsg: name + " is required: " + hint,
+		MissingMsg: missingMsg,
 		InvalidMsg: name + " must be " + shape.rule,
 	}
+}
+
+// newScopeID builds the RequiredID of an ID supplied through scope options.
+// Its missing message is "<name> is required: provide it via <options>", as
+// the v2beta1 ID validation hints require.
+func newScopeID(name, value string, shape idShape, options string) RequiredID {
+	return newRequiredID(name, value, shape, name+" is required: provide it via "+options)
 }
 
 // constructors for the different IDs we need to validate
@@ -74,56 +81,56 @@ func newRequiredID(name, value string, shape idShape, hint string) RequiredID {
 
 // OrganizationID checks Organization ID is a long form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 func OrganizationID(value string) RequiredID {
-	return newRequiredID("organization ID", value, uuidShape,
-		"provide it via the WithOrg call option or WithDefaultOrg client option")
+	return newScopeID("organization ID", value, uuidShape,
+		"the WithOrg call option or WithDefaultOrg client option")
 }
 
 // ProjectID checks project ID is a long form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 func ProjectID(value string) RequiredID {
-	return newRequiredID("project ID", value, uuidShape,
-		"provide it via the WithProject call option or WithDefaultProject client option")
+	return newScopeID("project ID", value, uuidShape,
+		"the WithProject call option or WithDefaultProject client option")
 }
 
 // InstanceID checks instance ID is a short form UUID xxxxxxxx
 func InstanceID(value string) RequiredID {
-	return newRequiredID("instance ID", value, shortIDShape,
-		"provide it via the WithInstance call option or WithDefaultInstance client option")
+	return newScopeID("instance ID", value, shortIDShape,
+		"the WithInstance call option or WithDefaultInstance client option")
 }
 
 // DatabaseID checks database ID is a short form UUID xxxxxxxx
 func DatabaseID(value string) RequiredID {
-	return newRequiredID("database ID", value, shortIDShape,
-		"provide it via the WithDatabase call option")
+	return newScopeID("database ID", value, shortIDShape,
+		"the WithDatabase call option")
 }
 
 // DatabaseBackupID checks that the database backup ID is an opaque id safe as
 // one URL path segment. The v2beta1 API types it only as a string (its example
 // is "backup-5678"), unlike the v1 snapshot ID, which is a UUID.
 func DatabaseBackupID(value string) RequiredID {
-	return newRequiredID("database backup ID", value, opaqueShape,
-		"provide it via the WithBackup call option")
+	return newScopeID("database backup ID", value, opaqueShape,
+		"the WithBackup call option")
 }
 
 // DatabaseBackupIDInRequest checks a database backup ID carried in a request
-// body, such as RestoreDatabaseRequest.BackupID. It is DatabaseBackupID with
-// only the missing-ID message changed, to name the request field rather than a
-// scope option, so the two share one pattern and one invalid message.
+// body, such as RestoreDatabaseRequest.BackupID. It shares DatabaseBackupID's
+// name and shape, so the two reject the same values with the same message; only
+// the missing-ID message differs, naming the request field rather than a scope
+// option.
 func DatabaseBackupIDInRequest(value string) RequiredID {
-	id := DatabaseBackupID(value)
-	id.MissingMsg = "BackupID must be set in RestoreDatabaseRequest"
-	return id
+	return newRequiredID("database backup ID", value, opaqueShape,
+		"BackupID must be set in RestoreDatabaseRequest")
 }
 
 // UserID checks that the supplied value is a long-form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
 func UserID(value string) RequiredID {
-	return newRequiredID("user ID", value, uuidShape,
-		"provide it via the WithUser call option")
+	return newScopeID("user ID", value, uuidShape,
+		"the WithUser call option")
 }
 
 // InviteID checks that the supplied value is a long-form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
 func InviteID(value string) RequiredID {
-	return newRequiredID("invite ID", value, uuidShape,
-		"provide it via the WithInvite call option")
+	return newScopeID("invite ID", value, uuidShape,
+		"the WithInvite call option")
 }
 
 // Validate checks a list of RequiredIDs in order, returning the first

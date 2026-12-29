@@ -3,7 +3,6 @@ package utils
 import (
 	"encoding/base64"
 	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -195,19 +194,9 @@ func TestMarshallIndent_Formatting(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Verify it's valid JSON
-	var unmarshaled SimpleStruct
-	if err := json.Unmarshal(result, &unmarshaled); err != nil {
-		t.Fatalf("failed to unmarshal result: %v", err)
-	}
-
-	// Verify indentation (result should contain newlines and spaces)
-	resultStr := string(result)
-	if !strings.Contains(resultStr, "\n") {
-		t.Error("expected newlines in indented JSON")
-	}
-	if !strings.Contains(resultStr, "  ") {
-		t.Error("expected indentation in JSON")
+	want := "{\n  \"name\": \"test\",\n  \"value\": 42\n}"
+	if string(result) != want {
+		t.Errorf("MarshalIndent = %q, want %q", result, want)
 	}
 }
 
