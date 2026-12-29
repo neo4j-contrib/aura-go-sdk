@@ -63,79 +63,61 @@ func TestDatabaseGetBackup_Success(t *testing.T) {
 	}
 }
 
-func TestDatabaseGetBackup_InvalidInstanceID(t *testing.T) {
-	tests := []struct {
-		name       string
-		instanceID string
-	}{
-		{"empty", ""},
-		{"non-hex", "not-hex!"},
-		{"too-short", "1234"},
-		{"too-long", "abcdef012"},
-	}
-
-	const (
-		orgID      = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-		projectID  = "11111111-2222-3333-4444-555555555555"
-		databaseID = "12345678"
-		backupID   = "dddddddd-eeee-ffff-0000-111111111111"
-	)
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			mock := &mockAPIService{}
-			service := createTestDatabaseBackupService(mock)
-
-			result, err := service.Get(context.Background(), WithOrg(orgID), WithProject(projectID), WithInstance(tc.instanceID), WithDatabase(databaseID), WithBackup(backupID))
-
-			if err == nil {
-				t.Fatal("expected error for invalid instance ID, got nil")
-			}
-			if result != nil {
-				t.Error("expected nil result on error")
-			}
-			if mock.lastPath != "" {
-				t.Errorf("expected no API call, but got path '%s'", mock.lastPath)
-			}
-		})
-	}
-}
-
-func TestDatabaseGetBackup_InvalidDatabaseID(t *testing.T) {
-	tests := []struct {
-		name       string
-		databaseID string
-	}{
-		{"empty", ""},
-		{"non-hex", "not-hex!"},
-		{"too-short", "1234"},
-		{"too-long", "abcdef012"},
-	}
-
+// TestDatabaseGetBackup_InvalidShortID covers the instance and database IDs,
+// which share the short-ID format and so one case table. Each field lists its
+// full option set, with the bad value in that field and valid values elsewhere.
+func TestDatabaseGetBackup_InvalidShortID(t *testing.T) {
 	const (
 		orgID      = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 		projectID  = "11111111-2222-3333-4444-555555555555"
 		instanceID = "abcdef01"
+		databaseID = "12345678"
 		backupID   = "dddddddd-eeee-ffff-0000-111111111111"
 	)
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			mock := &mockAPIService{}
-			service := createTestDatabaseBackupService(mock)
+	fields := []struct {
+		field string
+		opts  func(bad string) []ScopeOption
+	}{
+		{"instance", func(bad string) []ScopeOption {
+			return []ScopeOption{WithOrg(orgID), WithProject(projectID), WithInstance(bad), WithDatabase(databaseID), WithBackup(backupID)}
+		}},
+		{"database", func(bad string) []ScopeOption {
+			return []ScopeOption{WithOrg(orgID), WithProject(projectID), WithInstance(instanceID), WithDatabase(bad), WithBackup(backupID)}
+		}},
+	}
+	values := []struct {
+		name  string
+		value string
+	}{
+		{"empty", ""},
+		{"non-hex", "not-hex!"},
+		{"too-short", "1234"},
+		{"too-long", "abcdef012"},
+	}
 
-			result, err := service.Get(context.Background(), WithOrg(orgID), WithProject(projectID), WithInstance(instanceID), WithDatabase(tc.databaseID), WithBackup(backupID))
+	for _, f := range fields {
+		for _, v := range values {
+			t.Run(f.field+"/"+v.name, func(t *testing.T) {
+				mock := &mockAPIService{}
+				service := createTestDatabaseBackupService(mock)
 
-			if err == nil {
-				t.Fatal("expected error for invalid database ID, got nil")
-			}
-			if result != nil {
-				t.Error("expected nil result on error")
-			}
-			if mock.lastPath != "" {
-				t.Errorf("expected no API call, but got path '%s'", mock.lastPath)
-			}
-		})
+				result, err := service.Get(context.Background(), f.opts(v.value)...)
+
+				if err == nil {
+					t.Fatalf("expected error for invalid %s ID, got nil", f.field)
+				}
+				if !strings.Contains(err.Error(), f.field+" ID") {
+					t.Errorf("error %q does not name the %s ID", err.Error(), f.field)
+				}
+				if result != nil {
+					t.Error("expected nil result on error")
+				}
+				if mock.lastPath != "" {
+					t.Errorf("expected no API call, but got path '%s'", mock.lastPath)
+				}
+			})
+		}
 	}
 }
 

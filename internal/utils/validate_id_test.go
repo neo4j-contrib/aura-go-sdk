@@ -15,11 +15,16 @@ func testValidateLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-// TestUserID_Validate covers empty, malformed, and valid cases for UserID.
-func TestUserID_Validate(t *testing.T) {
+// TestUUIDIDs_Validate covers empty, malformed, and valid cases for the
+// constructors that take a long-form UUID, which share one case table.
+func TestUUIDIDs_Validate(t *testing.T) {
 	ctx := context.Background()
 	logger := testValidateLogger()
 
+	constructors := map[string]func(string) RequiredID{
+		"UserID":   UserID,
+		"InviteID": InviteID,
+	}
 	tests := []struct {
 		name    string
 		value   string
@@ -33,16 +38,18 @@ func TestUserID_Validate(t *testing.T) {
 		{"valid_uppercase", "ABCDEF12-ABCD-ABCD-ABCD-ABCDEF123456", false},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := Validate(ctx, logger, UserID(tt.value))
-			if tt.wantErr && err == nil {
-				t.Errorf("expected error for UserID(%q), got nil", tt.value)
-			}
-			if !tt.wantErr && err != nil {
-				t.Errorf("expected no error for UserID(%q), got %v", tt.value, err)
-			}
-		})
+	for ctorName, ctor := range constructors {
+		for _, tt := range tests {
+			t.Run(ctorName+"/"+tt.name, func(t *testing.T) {
+				err := Validate(ctx, logger, ctor(tt.value))
+				if tt.wantErr && err == nil {
+					t.Errorf("expected error for %s(%q), got nil", ctorName, tt.value)
+				}
+				if !tt.wantErr && err != nil {
+					t.Errorf("expected no error for %s(%q), got %v", ctorName, tt.value, err)
+				}
+			})
+		}
 	}
 }
 
@@ -65,37 +72,6 @@ func TestUserID_ErrorMessages(t *testing.T) {
 	}
 	if err.Error() != "user ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {
 		t.Errorf("unexpected invalid message: %q", err.Error())
-	}
-}
-
-// TestInviteID_Validate covers empty, malformed, and valid cases for InviteID.
-func TestInviteID_Validate(t *testing.T) {
-	ctx := context.Background()
-	logger := testValidateLogger()
-
-	tests := []struct {
-		name    string
-		value   string
-		wantErr bool
-	}{
-		{"empty", "", true},
-		{"malformed_no_dashes", "12345678123412341234123456789012", true},
-		{"malformed_too_short", "12345678-1234-1234-1234-12345678901", true},
-		{"malformed_wrong_chars", "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", true},
-		{"valid", "12345678-1234-1234-1234-123456789012", false},
-		{"valid_uppercase", "ABCDEF12-ABCD-ABCD-ABCD-ABCDEF123456", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := Validate(ctx, logger, InviteID(tt.value))
-			if tt.wantErr && err == nil {
-				t.Errorf("expected error for InviteID(%q), got nil", tt.value)
-			}
-			if !tt.wantErr && err != nil {
-				t.Errorf("expected no error for InviteID(%q), got %v", tt.value, err)
-			}
-		})
 	}
 }
 
