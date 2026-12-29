@@ -555,3 +555,27 @@ func TestDatabaseBackupID_ErrorMessages(t *testing.T) {
 		t.Errorf("unexpected invalid message: %q", err.Error())
 	}
 }
+
+// TestDatabaseBackupIDInRequest_ErrorMessages checks that a backup ID carried
+// in a request body names the request field when missing and shares
+// DatabaseBackupID's format rule otherwise.
+func TestDatabaseBackupIDInRequest_ErrorMessages(t *testing.T) {
+	ctx := context.Background()
+	logger := testValidateLogger()
+
+	err := Validate(ctx, logger, DatabaseBackupIDInRequest(""))
+	if err == nil || err.Error() != "BackupID must be set in RestoreDatabaseRequest" {
+		t.Errorf("missing message = %v, want %q", err, "BackupID must be set in RestoreDatabaseRequest")
+	}
+
+	for _, id := range []string{"backup/5678", "..", strings.Repeat("b", 129)} {
+		inBody := Validate(ctx, logger, DatabaseBackupIDInRequest(id))
+		inScope := Validate(ctx, logger, DatabaseBackupID(id))
+		if inBody == nil || inScope == nil || inBody.Error() != inScope.Error() {
+			t.Errorf("%q: in-request error %v, scope error %v; want the same rejection", id, inBody, inScope)
+		}
+	}
+	if err := Validate(ctx, logger, DatabaseBackupIDInRequest("backup-5678")); err != nil {
+		t.Errorf("spec example rejected: %v", err)
+	}
+}

@@ -1,0 +1,3 @@
+kind: Changed
+body: 'v2beta1: Add DatabaseService.Restore, which restores a database from a backup'
+time: 2026-12-28T14:40:43.684783Z

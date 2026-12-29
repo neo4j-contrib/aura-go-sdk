@@ -165,6 +165,34 @@ func ExampleInstanceService_Restore() {
 	// POST /v2beta1/organizations/11111111-1111-1111-1111-111111111111/projects/22222222-2222-2222-2222-222222222222/instances/a1b2c3d4/restore
 }
 
+// A database restore names its backup in the request body, which comes first;
+// the instance is a client default and the database a trailing scope option.
+func ExampleDatabaseService_Restore() {
+	srv := exampleServer()
+	defer srv.Close()
+
+	client, err := v2beta1.NewClient(
+		v2beta1.WithCredentials("client-id", "client-secret"),
+		v2beta1.WithInsecureBaseURL(srv.URL),
+		v2beta1.WithDefaultOrg(exampleOrg),
+		v2beta1.WithDefaultProject(exampleProject),
+		v2beta1.WithDefaultInstance(exampleInstance),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	err = client.Databases.Restore(context.Background(),
+		&v2beta1.RestoreDatabaseRequest{BackupID: "backup-5678"},
+		v2beta1.WithDatabase("12345678"),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Output:
+	// POST /v2beta1/organizations/11111111-1111-1111-1111-111111111111/projects/22222222-2222-2222-2222-222222222222/instances/a1b2c3d4/databases/12345678/restore
+}
+
 // A missing id is reported before any request is sent, naming the option
 // that supplies it.
 func ExampleWithOrg() {

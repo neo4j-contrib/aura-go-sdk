@@ -3,6 +3,7 @@ package v2beta1
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -37,6 +38,14 @@ type DeleteDatabaseResponse struct {
 // DatabaseResponse represents a single Aura database.
 type DatabaseResponse struct {
 	ID string `json:"id"`
+}
+
+// RestoreDatabaseRequest selects the backup to restore a database from. The
+// request body precedes the trailing scope options. BackupID is the ID a
+// DatabaseBackups call returns, such as "backup-5678"; it is checked with the
+// same rule as DatabaseBackups.Get.
+type RestoreDatabaseRequest struct {
+	BackupID string `json:"backup_id"`
 }
 
 // ============================================================================
@@ -278,6 +287,57 @@ func (s *databaseService) databaseResult(ctx context.Context, op databaseOp, sc 
 		slog.String("databaseID", sc.databaseID),
 	)
 	return &result, nil
+}
+
+// Restore restores the database selected by the scope options from the backup
+// named in req. The API answers 202 with no body and restores the database
+// asynchronously; poll Get to track progress.
+func (s *databaseService) Restore(ctx context.Context, req *RestoreDatabaseRequest, opts ...ScopeOption) error {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	if req == nil {
+		err := errors.New("request must not be nil")
+		s.logger.ErrorContext(ctx, "nil restore database request", slog.String("error", err.Error()))
+		return err
+	}
+	if err := utils.Validate(ctx, s.logger, utils.DatabaseBackupIDInRequest(req.BackupID)); err != nil {
+		return err
+	}
+
+	sc, err := s.databaseScope(ctx, opts)
+	if err != nil {
+		return err
+	}
+
+	s.logger.InfoContext(ctx, "restoring database",
+		slog.String("orgID", sc.orgID),
+		slog.String("projectID", sc.projectID),
+		slog.String("instanceID", sc.instanceID),
+		slog.String("databaseID", sc.databaseID),
+		slog.String("backupID", req.BackupID),
+	)
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to marshal restore database request", slog.String("error", err.Error()))
+		return err
+	}
+
+	if _, err := s.api.Post(ctx, utils.DatabaseRestorePath(sc.orgID, sc.projectID, sc.instanceID, sc.databaseID), string(body)); err != nil {
+		s.logger.ErrorContext(ctx, "failed to restore database",
+			slog.String("instanceID", sc.instanceID),
+			slog.String("databaseID", sc.databaseID),
+			slog.String("error", err.Error()),
+		)
+		return err
+	}
+
+	s.logger.InfoContext(ctx, "database restore accepted",
+		slog.String("instanceID", sc.instanceID),
+		slog.String("databaseID", sc.databaseID),
+	)
+	return nil
 }
 
 // databaseScope resolves the scope for an operation on a single database and

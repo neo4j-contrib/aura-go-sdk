@@ -455,6 +455,24 @@ if err != nil {
 fmt.Printf("Deleted database: %s\n", result.Data.ID)
 ```
 
+### Restore a Database from a Backup
+
+```go
+ctx := context.Background()
+
+req := &v2beta1.RestoreDatabaseRequest{
+    BackupID: "backup-5678",
+}
+
+err := client.Databases.Restore(ctx, req, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("abcdef01"), v2beta1.WithDatabase("12345678"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+// The restore is asynchronous: poll client.Databases.Get to follow it. A
+// database with an ongoing operation, or a backup that is not completed,
+// answers 409. client.DatabaseBackups.List lists the database's backups.
+```
+
 ### Promote a Replica Database
 
 ```go

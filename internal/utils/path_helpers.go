@@ -114,6 +114,12 @@ func SingleDatabasePath(orgID, projectID, instanceID, databaseID string) string 
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "databases", databaseID)
 }
 
+// DatabaseRestorePath returns the endpoint path for restoring a database from a
+// backup
+func DatabaseRestorePath(orgID, projectID, instanceID, databaseID string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "databases", databaseID, "restore")
+}
+
 // DatabasePromotePath returns the endpoint path for promoting a replica database
 func DatabasePromotePath(orgID, projectID, instanceID, databaseID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "databases", databaseID, "promote")
