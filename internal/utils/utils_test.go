@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 )
 
@@ -489,6 +490,68 @@ func TestInviteID_ErrorMessages(t *testing.T) {
 		t.Fatal("expected error for malformed invite ID")
 	}
 	if err.Error() != "invite ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {
+		t.Errorf("unexpected invalid message: %q", err.Error())
+	}
+}
+
+// TestDatabaseBackupID_Validate covers empty, unsafe and valid cases for
+// DatabaseBackupID. The v2beta1 API types a backup ID only as a string; its
+// example is "backup-5678".
+func TestDatabaseBackupID_Validate(t *testing.T) {
+	ctx := context.Background()
+	logger := testValidateLogger()
+
+	tests := []struct {
+		name    string
+		value   string
+		wantErr bool
+	}{
+		{"empty", "", true},
+		{"slash", "backup/5678", true},
+		{"dot_segment", "..", true},
+		{"dot", "backup.5678", true},
+		{"percent_escape", "backup%2F5678", true},
+		{"query", "backup?x", true},
+		{"space", "backup 5678", true},
+		{"too_long", strings.Repeat("b", 129), true},
+		{"valid_spec_example", "backup-5678", false},
+		{"valid_uuid", "12345678-1234-1234-1234-123456789012", false},
+		{"valid_underscore", "backup_5678", false},
+		{"valid_max_length", strings.Repeat("b", 128), false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := Validate(ctx, logger, DatabaseBackupID(tt.value))
+			if tt.wantErr && err == nil {
+				t.Errorf("expected error for DatabaseBackupID(%q), got nil", tt.value)
+			}
+			if !tt.wantErr && err != nil {
+				t.Errorf("expected no error for DatabaseBackupID(%q), got %v", tt.value, err)
+			}
+		})
+	}
+}
+
+// TestDatabaseBackupID_ErrorMessages checks that empty and invalid values
+// produce distinct messages, the missing one naming the WithBackup option.
+func TestDatabaseBackupID_ErrorMessages(t *testing.T) {
+	ctx := context.Background()
+	logger := testValidateLogger()
+
+	err := Validate(ctx, logger, DatabaseBackupID(""))
+	if err == nil {
+		t.Fatal("expected error for empty backup ID")
+	}
+	if err.Error() != "database backup ID is required: provide it via the WithBackup call option" {
+		t.Errorf("unexpected missing message: %q", err.Error())
+	}
+
+	err = Validate(ctx, logger, DatabaseBackupID("backup/5678"))
+	if err == nil {
+		t.Fatal("expected error for unsafe backup ID")
+	}
+	if err.Error() != "database backup ID must be 1 to 128 letters, digits, '-' or '_'" {
 		t.Errorf("unexpected invalid message: %q", err.Error())
 	}
 }

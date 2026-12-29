@@ -511,13 +511,15 @@ fmt.Printf("Backup created: %s status: %s\n", backup.Data.ID, backup.Data.Status
 ```go
 ctx := context.Background()
 
-backup, err := client.DatabaseBackups.Get(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("abcdef01"), v2beta1.WithDatabase("12345678"), v2beta1.WithBackup("backup-id"))
+backup, err := client.DatabaseBackups.Get(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("abcdef01"), v2beta1.WithDatabase("12345678"), v2beta1.WithBackup("backup-5678"))
 if err != nil {
     log.Fatalf("Error: %v", err)
 }
 
 fmt.Printf("Backup: %s status: %s exportable: %v\n",
     backup.Data.ID, backup.Data.Status, backup.Data.Exportable)
+// A backup ID is the opaque string the API returns, such as "backup-5678":
+// 1 to 128 letters, digits, '-' or '_'.
 ```
 
 ## v2beta1 Organization User Operations

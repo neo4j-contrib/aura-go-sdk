@@ -18,34 +18,26 @@ import (
 // Helper functions for validating the various UUIDs used in Aura API
 // ===============================================================================
 
-// There are two types of UUID used in the Aura API
-// One that follows 8-4-4-4-12 pattern e.g for Project ID
-// the other that is a 8 pattern e.g instances ID
-// so we have uuidPattern and shortIDPattern
-// defined
+// The Aura API uses three shapes of ID: the 8-4-4-4-12 UUID (e.g. a project
+// ID), the 8-character hex short ID (e.g. an instance ID), and an opaque string
+// it leaves open (e.g. a database backup ID). Each RequiredID constructor binds
+// the pattern for its shape, so Validate needs no dispatch on the shape.
 var (
 	shortIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}$`)
 	uuidPattern    = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-)
-
-// IDFormat describes which shape an ID is expected to match.
-type IDFormat int
-
-const (
-	// ShortID is an 8-character lower-case hex id, e.g. an instance id.
-	ShortID IDFormat = iota
-	// UUID is a standard xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx UUID.
-	UUID
+	// opaquePattern admits ids whose format the API leaves open, as long as
+	// they are safe as a single URL path segment.
+	opaquePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 )
 
 // RequiredID describes a single ID to validate, along with the
 // error message to use if it's missing or malformed.
 type RequiredID struct {
-	Name       string   // human-readable name, e.g. "organization ID"
-	Value      string   // the actual value being checked
-	Format     IDFormat // expected format
-	MissingMsg string   // error text if empty
-	InvalidMsg string   // error text if present but malformed
+	Name       string         // human-readable name, e.g. "organization ID"
+	Value      string         // the actual value being checked
+	Pattern    *regexp.Regexp // the shape a present value must match
+	MissingMsg string         // error text if empty
+	InvalidMsg string         // error text if present but malformed
 }
 
 // constructors for the different IDs we need to validate
@@ -56,7 +48,7 @@ func OrganizationID(value string) RequiredID {
 	return RequiredID{
 		Name:       "organization ID",
 		Value:      value,
-		Format:     UUID,
+		Pattern:    uuidPattern,
 		MissingMsg: "organization ID is required: provide it via the WithOrg call option or WithDefaultOrg client option",
 		InvalidMsg: "organization ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 	}
@@ -67,7 +59,7 @@ func ProjectID(value string) RequiredID {
 	return RequiredID{
 		Name:       "project ID",
 		Value:      value,
-		Format:     UUID,
+		Pattern:    uuidPattern,
 		MissingMsg: "project ID is required: provide it via the WithProject call option or WithDefaultProject client option",
 		InvalidMsg: "project ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 	}
@@ -78,7 +70,7 @@ func InstanceID(value string) RequiredID {
 	return RequiredID{
 		Name:       "instance ID",
 		Value:      value,
-		Format:     ShortID,
+		Pattern:    shortIDPattern,
 		MissingMsg: "instance ID is required: provide it via the WithInstance call option or WithDefaultInstance client option",
 		InvalidMsg: "instance ID must be an 8-character hex string formatted as xxxxxxxx",
 	}
@@ -89,20 +81,22 @@ func DatabaseID(value string) RequiredID {
 	return RequiredID{
 		Name:       "database ID",
 		Value:      value,
-		Format:     ShortID,
+		Pattern:    shortIDPattern,
 		MissingMsg: "database ID is required",
 		InvalidMsg: "database ID must be an 8-character hex string formatted as xxxxxxxx",
 	}
 }
 
-// DatabaseBackupID checks database backup ID is a long form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+// DatabaseBackupID checks that the database backup ID is an opaque id safe as
+// one URL path segment. The v2beta1 API types it only as a string (its example
+// is "backup-5678"), unlike the v1 snapshot ID, which is a UUID.
 func DatabaseBackupID(value string) RequiredID {
 	return RequiredID{
 		Name:       "backup ID",
 		Value:      value,
-		Format:     UUID,
-		MissingMsg: "database backup ID is required",
-		InvalidMsg: "database backup ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+		Pattern:    opaquePattern,
+		MissingMsg: "database backup ID is required: provide it via the WithBackup call option",
+		InvalidMsg: "database backup ID must be 1 to 128 letters, digits, '-' or '_'",
 	}
 }
 
@@ -111,7 +105,7 @@ func UserID(value string) RequiredID {
 	return RequiredID{
 		Name:       "user ID",
 		Value:      value,
-		Format:     UUID,
+		Pattern:    uuidPattern,
 		MissingMsg: "user ID is required",
 		InvalidMsg: "user ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 	}
@@ -122,7 +116,7 @@ func InviteID(value string) RequiredID {
 	return RequiredID{
 		Name:       "invite ID",
 		Value:      value,
-		Format:     UUID,
+		Pattern:    uuidPattern,
 		MissingMsg: "invite ID is required",
 		InvalidMsg: "invite ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 	}
@@ -140,15 +134,7 @@ func Validate(ctx context.Context, logger *slog.Logger, ids ...RequiredID) error
 			return err
 		}
 
-		var pattern *regexp.Regexp
-		switch id.Format {
-		case UUID:
-			pattern = uuidPattern
-		default:
-			pattern = shortIDPattern
-		}
-
-		if !pattern.MatchString(id.Value) {
+		if !id.Pattern.MatchString(id.Value) {
 			err := errors.New(id.InvalidMsg)
 			logger.ErrorContext(ctx, fmt.Sprintf("invalid %s", id.Name), slog.String("error", err.Error()), slog.String("value", id.Value))
 			return err

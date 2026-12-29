@@ -27,7 +27,8 @@ var idConstructors = []func(string) RequiredID{
 }
 
 // v1Counterparts pairs each v1 validator with the v2beta1 constructor that
-// accepts the same shape.
+// accepts the same shape. ValidateSnapshotID has none: a v1 snapshot ID is a
+// UUID, while a v2beta1 database backup ID is opaque.
 var v1Counterparts = []struct {
 	name string
 	v1   func(string) error
@@ -36,7 +37,6 @@ var v1Counterparts = []struct {
 	{"ValidateInstanceID/InstanceID", ValidateInstanceID, InstanceID},
 	{"ValidateDatabaseID/DatabaseID", ValidateDatabaseID, DatabaseID},
 	{"ValidateTenantID/OrganizationID", ValidateTenantID, OrganizationID},
-	{"ValidateSnapshotID/DatabaseBackupID", ValidateSnapshotID, DatabaseBackupID},
 }
 
 // leafPath is a single-resource path helper with the fuzzed id as its leaf.
