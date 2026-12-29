@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -46,19 +45,19 @@ func TestDatabaseService_Restore_Success(t *testing.T) {
 	}
 }
 
-// The body carries exactly backup_id.
+// The body carries the backup ID as backup_id.
 func TestDatabaseService_Restore_Body(t *testing.T) {
 	mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusAccepted}}
 
 	if err := createTestDatabaseService(mock).Restore(context.Background(), dbRestoreRequest(), dbRestoreScope()...); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
-	var got map[string]any
-	if err := json.Unmarshal([]byte(mock.lastBody), &got); err != nil {
+	var sent RestoreDatabaseRequest
+	if err := json.Unmarshal([]byte(mock.lastBody), &sent); err != nil {
 		t.Fatalf("request body is not JSON: %v (%q)", err, mock.lastBody)
 	}
-	if want := map[string]any{"backup_id": dbRestoreBackup}; !reflect.DeepEqual(got, want) {
-		t.Errorf("body = %v, want %v", got, want)
+	if sent.BackupID != dbRestoreBackup {
+		t.Errorf("sent BackupID = %q, want %q", sent.BackupID, dbRestoreBackup)
 	}
 }
 

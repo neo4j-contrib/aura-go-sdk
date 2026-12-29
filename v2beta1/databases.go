@@ -301,11 +301,7 @@ func (s *databaseService) Restore(ctx context.Context, req *RestoreDatabaseReque
 		s.logger.ErrorContext(ctx, "nil restore database request", slog.String("error", err.Error()))
 		return err
 	}
-	// The backup ID comes from the body, not a scope option, so it keeps the
-	// shared format rule but names the request field when it is missing.
-	backupID := utils.DatabaseBackupID(req.BackupID)
-	backupID.MissingMsg = "BackupID must be set in RestoreDatabaseRequest"
-	if err := utils.Validate(ctx, s.logger, backupID); err != nil {
+	if err := utils.Validate(ctx, s.logger, utils.DatabaseBackupIDInRequest(req.BackupID)); err != nil {
 		return err
 	}
 

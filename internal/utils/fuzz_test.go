@@ -23,7 +23,7 @@ func pathSafe(s string) bool {
 // idConstructors lists every RequiredID constructor in validate_id.go. A new
 // id type adds a row here (ADR-0014).
 var idConstructors = []func(string) RequiredID{
-	OrganizationID, ProjectID, InstanceID, DatabaseID, DatabaseBackupID, UserID, InviteID,
+	OrganizationID, ProjectID, InstanceID, DatabaseID, DatabaseBackupID, DatabaseBackupIDInRequest, UserID, InviteID,
 }
 
 // v1Counterparts pairs each v1 validator with the v2beta1 constructor that
