@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,19 +63,24 @@ func TestDatabaseGetBackup_Success(t *testing.T) {
 	}
 }
 
-// TestDatabaseGetBackup_InvalidShortID covers the instance and database IDs,
-// which share the short-ID format and so one case table. Each case passes a
-// valid base scope and then the bad value for one field, which wins because
-// later options override earlier ones.
-func TestDatabaseGetBackup_InvalidShortID(t *testing.T) {
-	const shortRule = "must be an 8-character hex string formatted as xxxxxxxx"
-	base := []ScopeOption{
+// validGetBackupScope returns a fresh, fully valid scope for Get. A test
+// appends one bad option after it, which wins because later options override
+// earlier ones.
+func validGetBackupScope() []ScopeOption {
+	return []ScopeOption{
 		WithOrg("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
 		WithProject("11111111-2222-3333-4444-555555555555"),
 		WithInstance("abcdef01"),
 		WithDatabase("12345678"),
 		WithBackup("backup-5678"),
 	}
+}
+
+// TestDatabaseGetBackup_InvalidShortID covers the instance and database IDs,
+// which share the short-ID format and so one case table. Each case appends the
+// bad value for one field to validGetBackupScope.
+func TestDatabaseGetBackup_InvalidShortID(t *testing.T) {
+	const shortRule = "must be an 8-character hex string formatted as xxxxxxxx"
 
 	fields := []struct {
 		field       string
@@ -107,7 +111,7 @@ func TestDatabaseGetBackup_InvalidShortID(t *testing.T) {
 				mock := &mockAPIService{}
 				service := createTestDatabaseBackupService(mock)
 
-				opts := append(slices.Clone(base), f.with(v.value))
+				opts := append(validGetBackupScope(), f.with(v.value))
 				result, err := service.Get(context.Background(), opts...)
 
 				want := f.wantInvalid
@@ -190,57 +194,37 @@ func TestDatabaseGetBackup_SpecExampleBackupID(t *testing.T) {
 	}
 }
 
-func TestDatabaseGetBackup_MissingOrgID(t *testing.T) {
-	const (
-		projectID  = "11111111-2222-3333-4444-555555555555"
-		instanceID = "abcdef01"
-		databaseID = "12345678"
-		backupID   = "dddddddd-eeee-ffff-0000-111111111111"
-	)
-
-	mock := &mockAPIService{}
-	service := createTestDatabaseBackupService(mock)
-
-	result, err := service.Get(context.Background(), WithOrg(""), WithProject(projectID), WithInstance(instanceID), WithDatabase(databaseID), WithBackup(backupID))
-
-	if err == nil {
-		t.Fatal("expected error for missing org ID, got nil")
+// TestDatabaseGetBackup_MissingSpineID covers an empty organization or project
+// ID: each yields its exact missing message and no API call.
+func TestDatabaseGetBackup_MissingSpineID(t *testing.T) {
+	tests := []struct {
+		field string
+		with  func(string) ScopeOption
+		want  string
+	}{
+		{"organization", WithOrg,
+			"organization ID is required: provide it via the WithOrg call option or WithDefaultOrg client option"},
+		{"project", WithProject,
+			"project ID is required: provide it via the WithProject call option or WithDefaultProject client option"},
 	}
-	if result != nil {
-		t.Error("expected nil result when org ID is missing")
-	}
-	if !strings.Contains(err.Error(), "organization ID") {
-		t.Errorf("expected error to contain 'organization ID', got: %v", err)
-	}
-	if mock.lastPath != "" {
-		t.Errorf("expected no API call, but got path '%s'", mock.lastPath)
-	}
-}
 
-func TestDatabaseGetBackup_MissingProjectID(t *testing.T) {
-	const (
-		orgID      = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-		instanceID = "abcdef01"
-		databaseID = "12345678"
-		backupID   = "dddddddd-eeee-ffff-0000-111111111111"
-	)
+	for _, tt := range tests {
+		t.Run(tt.field, func(t *testing.T) {
+			mock := &mockAPIService{}
+			service := createTestDatabaseBackupService(mock)
 
-	mock := &mockAPIService{}
-	service := createTestDatabaseBackupService(mock)
+			result, err := service.Get(context.Background(), append(validGetBackupScope(), tt.with(""))...)
 
-	result, err := service.Get(context.Background(), WithOrg(orgID), WithProject(""), WithInstance(instanceID), WithDatabase(databaseID), WithBackup(backupID))
-
-	if err == nil {
-		t.Fatal("expected error for missing project ID, got nil")
-	}
-	if result != nil {
-		t.Error("expected nil result when project ID is missing")
-	}
-	if !strings.Contains(err.Error(), "project ID") {
-		t.Errorf("expected error to contain 'project ID', got: %v", err)
-	}
-	if mock.lastPath != "" {
-		t.Errorf("expected no API call, but got path '%s'", mock.lastPath)
+			if err == nil || err.Error() != tt.want {
+				t.Fatalf("error = %v, want %q", err, tt.want)
+			}
+			if result != nil {
+				t.Error("expected nil result on error")
+			}
+			if mock.lastPath != "" {
+				t.Errorf("expected no API call, but got path '%s'", mock.lastPath)
+			}
+		})
 	}
 }
 
