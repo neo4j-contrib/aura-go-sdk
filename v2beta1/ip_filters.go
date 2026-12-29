@@ -1,8 +1,8 @@
 // IP filter types live in their own file, not in instances.go's Types block.
 // An IP filter is an organization-level resource (it carries organization_id
 // and can apply to organizations, projects and instances), not an instance
-// sub-resource like a restore point; InstanceService.GetIPFilter reads the one
-// applied to an instance.
+// sub-resource like a restore point. The types of InstanceService.GetIPFilter's
+// response, which reads the filter applied to one instance, are in instances.go.
 
 package v2beta1
 
@@ -50,17 +50,3 @@ const (
 	IPFilterStatusDeleted   IPFilterStatus = "DELETED"
 	IPFilterStatusError     IPFilterStatus = "ERROR"
 )
-
-// InstanceIPFilter is the IP filter applied to an instance, with its status on
-// that instance.
-type InstanceIPFilter struct {
-	IPFilter
-	Status IPFilterStatus `json:"status"`
-}
-
-// GetInstanceIPFilterResponse wraps the IP filter applied to an instance in
-// Data, the same shape as the other v2beta1 responses. The API itself sends the
-// filter with no data envelope; GetIPFilter adds the wrapper.
-type GetInstanceIPFilterResponse struct {
-	Data InstanceIPFilter `json:"data"`
-}

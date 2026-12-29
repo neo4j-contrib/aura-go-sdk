@@ -184,6 +184,20 @@ type GetRestorePointResponse struct {
 	Data InstanceRestorePoint `json:"data"`
 }
 
+// InstanceIPFilter is the IP filter applied to an instance, with its status on
+// that instance.
+type InstanceIPFilter struct {
+	IPFilter
+	Status IPFilterStatus `json:"status"`
+}
+
+// GetInstanceIPFilterResponse wraps the IP filter applied to an instance in
+// Data, the same shape as the other v2beta1 responses. The API itself sends the
+// filter with no data envelope; GetIPFilter adds the wrapper.
+type GetInstanceIPFilterResponse struct {
+	Data InstanceIPFilter `json:"data"`
+}
+
 // RestoreInstanceRequest selects the restore point to restore an instance to.
 // Each database is restored to its latest backup at or before LatestBefore; a
 // database with no such backup is restored empty.
