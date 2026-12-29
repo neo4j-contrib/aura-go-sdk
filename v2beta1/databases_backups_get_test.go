@@ -377,3 +377,29 @@ func TestDatabaseGetBackup_QuickCancellation(t *testing.T) {
 		t.Errorf("expected context error, got: %v", err)
 	}
 }
+
+func TestDatabaseBackups_Get_PerCallOverride(t *testing.T) {
+	const (
+		org        = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+		proj       = "11111111-2222-3333-4444-555555555555"
+		instanceID = "abcdef01"
+		databaseID = "12345678"
+		otherOrg   = "cccccccc-dddd-eeee-ffff-000011112222"
+		backupID   = "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
+	)
+
+	mock := &mockAPIService{response: &api.Response{StatusCode: 200, Body: []byte(`{"data":{"id":"bbbbbbbb-cccc-dddd-eeee-ffffffffffff"}}`)}}
+	service := createTestDatabaseBackupServiceWithDefaultScope(mock, requestScope{
+		orgID: org, projectID: proj, instanceID: instanceID, databaseID: databaseID,
+	})
+
+	// Spine is inherited; only the leaf backup and the org are supplied per call.
+	_, err := service.Get(context.Background(), WithOrg(otherOrg), WithBackup(backupID))
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	want := "organizations/" + otherOrg + "/projects/" + proj + "/instances/" + instanceID + "/databases/" + databaseID + "/backups/" + backupID
+	if mock.lastPath != want {
+		t.Errorf("expected overridden path %q, got %q", want, mock.lastPath)
+	}
+}

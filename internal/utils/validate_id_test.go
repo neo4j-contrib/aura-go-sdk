@@ -201,8 +201,8 @@ func TestDatabaseID_ErrorMessages(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for malformed database ID")
 	}
-	if err.Error() == "database ID is required: provide it via the WithDatabase call option" {
-		t.Errorf("malformed database ID got the missing message: %q", err.Error())
+	if err.Error() != "database ID must be an 8-character hex string formatted as xxxxxxxx" {
+		t.Errorf("unexpected invalid message: %q", err.Error())
 	}
 }
 

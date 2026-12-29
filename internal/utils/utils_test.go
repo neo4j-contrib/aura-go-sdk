@@ -3,6 +3,7 @@ package utils
 import (
 	"encoding/base64"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -202,10 +203,10 @@ func TestMarshallIndent_Formatting(t *testing.T) {
 
 	// Verify indentation (result should contain newlines and spaces)
 	resultStr := string(result)
-	if !contains(resultStr, "\n") {
+	if !strings.Contains(resultStr, "\n") {
 		t.Error("expected newlines in indented JSON")
 	}
-	if !contains(resultStr, "  ") {
+	if !strings.Contains(resultStr, "  ") {
 		t.Error("expected indentation in JSON")
 	}
 }
@@ -367,14 +368,4 @@ func TestTruncateString(t *testing.T) {
 			}
 		})
 	}
-}
-
-// Helper function for string contains check
-func contains(s, substr string) bool {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
-	}
-	return false
 }
