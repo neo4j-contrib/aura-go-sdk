@@ -20,14 +20,29 @@ import (
 
 // The Aura API uses three shapes of ID: the 8-4-4-4-12 UUID (e.g. a project
 // ID), the 8-character hex short ID (e.g. an instance ID), and an opaque string
-// it leaves open (e.g. a database backup ID). Each RequiredID constructor binds
-// the pattern for its shape, so Validate needs no dispatch on the shape.
+// it leaves open (e.g. a database backup ID). Each shape pairs the pattern a
+// value must match with the rule its invalid-ID message states, so Validate
+// needs no dispatch on the shape.
+type idShape struct {
+	pattern *regexp.Regexp
+	rule    string // completes "<name> must be …"
+}
+
 var (
-	shortIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}$`)
-	uuidPattern    = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	// opaquePattern admits ids whose format the API leaves open, as long as
+	shortIDShape = idShape{
+		pattern: regexp.MustCompile(`^[0-9a-fA-F]{8}$`),
+		rule:    "an 8-character hex string formatted as xxxxxxxx",
+	}
+	uuidShape = idShape{
+		pattern: regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`),
+		rule:    "an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+	}
+	// opaqueShape admits ids whose format the API leaves open, as long as
 	// they are safe as a single URL path segment.
-	opaquePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+	opaqueShape = idShape{
+		pattern: regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`),
+		rule:    "1 to 128 letters, digits, '-' or '_'",
+	}
 )
 
 // RequiredID describes a single ID to validate, along with the
@@ -40,96 +55,86 @@ type RequiredID struct {
 	InvalidMsg string         // error text if present but malformed
 }
 
+// newRequiredID builds every constructor's RequiredID. The invalid message is
+// always "<name> must be <shape rule>"; the missing message is passed whole,
+// since a scope ID names its option (newScopeID) and a request-body ID names
+// its field.
+func newRequiredID(name, value string, shape idShape, missingMsg string) RequiredID {
+	return RequiredID{
+		Name:       name,
+		Value:      value,
+		Pattern:    shape.pattern,
+		MissingMsg: missingMsg,
+		InvalidMsg: name + " must be " + shape.rule,
+	}
+}
+
+// newScopeID builds the RequiredID of an ID supplied through scope options.
+// Its missing message is "<name> is required: provide it via <options>", as
+// the v2beta1 ID validation hints require.
+func newScopeID(name, value string, shape idShape, options string) RequiredID {
+	return newRequiredID(name, value, shape, name+" is required: provide it via "+options)
+}
+
 // constructors for the different IDs we need to validate
 // Each constructor takes only the value, since the rest is fixed per ID type.
 
 // OrganizationID checks Organization ID is a long form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 func OrganizationID(value string) RequiredID {
-	return RequiredID{
-		Name:       "organization ID",
-		Value:      value,
-		Pattern:    uuidPattern,
-		MissingMsg: "organization ID is required: provide it via the WithOrg call option or WithDefaultOrg client option",
-		InvalidMsg: "organization ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-	}
+	return newScopeID("organization ID", value, uuidShape,
+		"the WithOrg call option or WithDefaultOrg client option")
 }
 
 // ProjectID checks project ID is a long form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 func ProjectID(value string) RequiredID {
-	return RequiredID{
-		Name:       "project ID",
-		Value:      value,
-		Pattern:    uuidPattern,
-		MissingMsg: "project ID is required: provide it via the WithProject call option or WithDefaultProject client option",
-		InvalidMsg: "project ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-	}
+	return newScopeID("project ID", value, uuidShape,
+		"the WithProject call option or WithDefaultProject client option")
 }
 
 // InstanceID checks instance ID is a short form UUID xxxxxxxx
 func InstanceID(value string) RequiredID {
-	return RequiredID{
-		Name:       "instance ID",
-		Value:      value,
-		Pattern:    shortIDPattern,
-		MissingMsg: "instance ID is required: provide it via the WithInstance call option or WithDefaultInstance client option",
-		InvalidMsg: "instance ID must be an 8-character hex string formatted as xxxxxxxx",
-	}
+	return newScopeID("instance ID", value, shortIDShape,
+		"the WithInstance call option or WithDefaultInstance client option")
 }
 
 // DatabaseID checks database ID is a short form UUID xxxxxxxx
 func DatabaseID(value string) RequiredID {
-	return RequiredID{
-		Name:       "database ID",
-		Value:      value,
-		Pattern:    shortIDPattern,
-		MissingMsg: "database ID is required",
-		InvalidMsg: "database ID must be an 8-character hex string formatted as xxxxxxxx",
-	}
+	return newScopeID("database ID", value, shortIDShape,
+		"the WithDatabase call option")
 }
+
+// databaseBackupName is the name DatabaseBackupID and DatabaseBackupIDInRequest
+// share; both use opaqueShape, so they reject the same values with the same
+// message.
+const databaseBackupName = "database backup ID"
 
 // DatabaseBackupID checks that the database backup ID is an opaque id safe as
 // one URL path segment. The v2beta1 API types it only as a string (its example
 // is "backup-5678"), unlike the v1 snapshot ID, which is a UUID.
 func DatabaseBackupID(value string) RequiredID {
-	return RequiredID{
-		Name:       "backup ID",
-		Value:      value,
-		Pattern:    opaquePattern,
-		MissingMsg: "database backup ID is required: provide it via the WithBackup call option",
-		InvalidMsg: "database backup ID must be 1 to 128 letters, digits, '-' or '_'",
-	}
+	return newScopeID(databaseBackupName, value, opaqueShape,
+		"the WithBackup call option")
 }
 
 // DatabaseBackupIDInRequest checks a database backup ID carried in a request
-// body, such as RestoreDatabaseRequest.BackupID. It is DatabaseBackupID with
-// only the missing-ID message changed, to name the request field rather than a
-// scope option, so the two share one pattern and one invalid message.
+// body, such as RestoreDatabaseRequest.BackupID. Only its missing-ID message
+// differs from DatabaseBackupID's, naming the request field rather than a
+// scope option.
 func DatabaseBackupIDInRequest(value string) RequiredID {
-	id := DatabaseBackupID(value)
-	id.MissingMsg = "BackupID must be set in RestoreDatabaseRequest"
-	return id
+	return newRequiredID(databaseBackupName, value, opaqueShape,
+		"BackupID must be set in RestoreDatabaseRequest")
 }
 
 // UserID checks that the supplied value is a long-form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
 func UserID(value string) RequiredID {
-	return RequiredID{
-		Name:       "user ID",
-		Value:      value,
-		Pattern:    uuidPattern,
-		MissingMsg: "user ID is required",
-		InvalidMsg: "user ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-	}
+	return newScopeID("user ID", value, uuidShape,
+		"the WithUser call option")
 }
 
 // InviteID checks that the supplied value is a long-form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
 func InviteID(value string) RequiredID {
-	return RequiredID{
-		Name:       "invite ID",
-		Value:      value,
-		Pattern:    uuidPattern,
-		MissingMsg: "invite ID is required",
-		InvalidMsg: "invite ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-	}
+	return newScopeID("invite ID", value, uuidShape,
+		"the WithInvite call option")
 }
 
 // Validate checks a list of RequiredIDs in order, returning the first
