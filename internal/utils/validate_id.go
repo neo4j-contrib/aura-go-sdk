@@ -101,17 +101,13 @@ func DatabaseBackupID(value string) RequiredID {
 }
 
 // DatabaseBackupIDInRequest checks a database backup ID carried in a request
-// body, such as RestoreDatabaseRequest.BackupID, with the same rule as
-// DatabaseBackupID. Its missing-ID message names the request field rather than
-// a scope option.
+// body, such as RestoreDatabaseRequest.BackupID. It is DatabaseBackupID with
+// only the missing-ID message changed, to name the request field rather than a
+// scope option, so the two share one pattern and one invalid message.
 func DatabaseBackupIDInRequest(value string) RequiredID {
-	return RequiredID{
-		Name:       "backup ID",
-		Value:      value,
-		Pattern:    opaquePattern,
-		MissingMsg: "BackupID must be set in RestoreDatabaseRequest",
-		InvalidMsg: "database backup ID must be 1 to 128 letters, digits, '-' or '_'",
-	}
+	id := DatabaseBackupID(value)
+	id.MissingMsg = "BackupID must be set in RestoreDatabaseRequest"
+	return id
 }
 
 // UserID checks that the supplied value is a long-form UUID xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
