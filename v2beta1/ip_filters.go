@@ -1,3 +1,9 @@
+// IP filter types live in their own file, not in instances.go's Types block.
+// An IP filter is an organization-level resource (it carries organization_id
+// and can apply to organizations, projects and instances), not an instance
+// sub-resource like a restore point; InstanceService.GetIPFilter reads the one
+// applied to an instance.
+
 package v2beta1
 
 import "time"
