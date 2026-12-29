@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -763,10 +764,13 @@ func TestDatabaseGetBackup_InvalidBackupID(t *testing.T) {
 	tests := []struct {
 		name     string
 		backupID string
+		wantErr  string
 	}{
-		{"empty", ""},
-		{"not-uuid", "not-a-uuid"},
-		{"short-hex", "abcdef01"},
+		{"empty", "", "database backup ID is required: provide it via the WithBackup call option"},
+		{"slash", "backup/5678", "database backup ID must be"},
+		{"dot-segment", "..", "database backup ID must be"},
+		{"percent-escape", "backup%2F5678", "database backup ID must be"},
+		{"too-long", strings.Repeat("b", 129), "database backup ID must be"},
 	}
 
 	const (
@@ -783,8 +787,8 @@ func TestDatabaseGetBackup_InvalidBackupID(t *testing.T) {
 
 			result, err := service.Get(context.Background(), WithOrg(orgID), WithProject(projectID), WithInstance(instanceID), WithDatabase(databaseID), WithBackup(tc.backupID))
 
-			if err == nil {
-				t.Fatal("expected error for invalid backup ID, got nil")
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("error = %v, want it to contain %q", err, tc.wantErr)
 			}
 			if result != nil {
 				t.Error("expected nil result on error")
@@ -793,6 +797,28 @@ func TestDatabaseGetBackup_InvalidBackupID(t *testing.T) {
 				t.Errorf("expected no API call, but got path '%s'", mock.lastPath)
 			}
 		})
+	}
+}
+
+// The spec types backup_id as a plain string; its own example, "backup-5678",
+// must reach the API rather than be rejected as a non-UUID.
+func TestDatabaseGetBackup_SpecExampleBackupID(t *testing.T) {
+	const (
+		orgID      = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+		projectID  = "11111111-2222-3333-4444-555555555555"
+		instanceID = "abcdef01"
+		databaseID = "12345678"
+		backupID   = "backup-5678"
+	)
+	mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: []byte(`{"data":{"id":"backup-5678","status":"Completed"}}`)}}
+
+	_, err := createTestDatabaseBackupService(mock).Get(context.Background(), WithOrg(orgID), WithProject(projectID), WithInstance(instanceID), WithDatabase(databaseID), WithBackup(backupID))
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	want := "organizations/" + orgID + "/projects/" + projectID + "/instances/" + instanceID + "/databases/" + databaseID + "/backups/" + backupID
+	if mock.lastMethod != http.MethodGet || mock.lastPath != want {
+		t.Errorf("expected GET %q, got %s %q", want, mock.lastMethod, mock.lastPath)
 	}
 }
 

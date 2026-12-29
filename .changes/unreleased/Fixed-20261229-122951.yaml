@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'v2beta1: DatabaseBackups.Get accepts the backup IDs the API returns, such as "backup-5678"; it no longer requires a UUID'
+time: 2026-12-29T12:29:51.121311Z
