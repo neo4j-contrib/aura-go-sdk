@@ -103,19 +103,16 @@ func DatabaseID(value string) RequiredID {
 		"the WithDatabase call option")
 }
 
-// databaseBackup is the name and shape that DatabaseBackupID and
-// DatabaseBackupIDInRequest share, declared once so the two reject the same
-// values with the same message.
-var databaseBackup = struct {
-	name  string
-	shape idShape
-}{"database backup ID", opaqueShape}
+// databaseBackupName is the name DatabaseBackupID and DatabaseBackupIDInRequest
+// share; both use opaqueShape, so they reject the same values with the same
+// message.
+const databaseBackupName = "database backup ID"
 
 // DatabaseBackupID checks that the database backup ID is an opaque id safe as
 // one URL path segment. The v2beta1 API types it only as a string (its example
 // is "backup-5678"), unlike the v1 snapshot ID, which is a UUID.
 func DatabaseBackupID(value string) RequiredID {
-	return newScopeID(databaseBackup.name, value, databaseBackup.shape,
+	return newScopeID(databaseBackupName, value, opaqueShape,
 		"the WithBackup call option")
 }
 
@@ -124,7 +121,7 @@ func DatabaseBackupID(value string) RequiredID {
 // differs from DatabaseBackupID's, naming the request field rather than a
 // scope option.
 func DatabaseBackupIDInRequest(value string) RequiredID {
-	return newRequiredID(databaseBackup.name, value, databaseBackup.shape,
+	return newRequiredID(databaseBackupName, value, opaqueShape,
 		"BackupID must be set in RestoreDatabaseRequest")
 }
 
