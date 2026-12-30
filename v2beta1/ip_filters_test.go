@@ -88,28 +88,29 @@ type ipFilterOp struct {
 	name   string
 	method string
 	path   string
-	byID   bool // needs WithIPFilter
+	byID   bool   // needs WithIPFilter
+	okBody []byte // a successful response body; nil when none is read
 	call   func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error
 }
 
 var ipFilterOps = []ipFilterOp{
-	{"List", http.MethodGet, orgIPFList, false, func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
+	{"List", http.MethodGet, orgIPFList, false, []byte("[" + orgIPFBody + "]"), func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
 		_, err := s.List(ctx, opts...)
 		return err
 	}},
-	{"Create", http.MethodPost, orgIPFList, false, func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
+	{"Create", http.MethodPost, orgIPFList, false, []byte(orgIPFBody), func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
 		_, err := s.Create(ctx, &CreateIPFilterRequest{Name: "office"}, opts...)
 		return err
 	}},
-	{"Get", http.MethodGet, orgIPFOnePath, true, func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
+	{"Get", http.MethodGet, orgIPFOnePath, true, []byte(orgIPFBody), func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
 		_, err := s.Get(ctx, opts...)
 		return err
 	}},
-	{"Update", http.MethodPatch, orgIPFOnePath, true, func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
+	{"Update", http.MethodPatch, orgIPFOnePath, true, []byte(orgIPFBody), func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
 		_, err := s.Update(ctx, &UpdateIPFilterRequest{Name: strPtr("office")}, opts...)
 		return err
 	}},
-	{"Delete", http.MethodDelete, orgIPFOnePath, true, func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
+	{"Delete", http.MethodDelete, orgIPFOnePath, true, nil, func(s *ipFilterService, ctx context.Context, opts ...ScopeOption) error {
 		return s.Delete(ctx, opts...)
 	}},
 }
@@ -120,18 +121,6 @@ func (op ipFilterOp) fullScope() []ScopeOption {
 		return []ScopeOption{WithOrg(orgIPFOrg), WithIPFilter(orgIPFID)}
 	}
 	return []ScopeOption{WithOrg(orgIPFOrg)}
-}
-
-// okBody is a successful response body for op.
-func (op ipFilterOp) okBody() []byte {
-	switch op.name {
-	case "List":
-		return []byte("[" + orgIPFBody + "]")
-	case "Delete":
-		return nil
-	default:
-		return []byte(orgIPFBody)
-	}
 }
 
 func TestIPFilterService_List_Success(t *testing.T) {
@@ -332,7 +321,7 @@ func TestIPFilterService_AuthenticationError(t *testing.T) {
 
 func TestIPFilterService_MalformedResponse(t *testing.T) {
 	for _, op := range ipFilterOps {
-		if op.name == "Delete" {
+		if op.okBody == nil {
 			continue // no response body is read
 		}
 		t.Run(op.name, func(t *testing.T) {
@@ -348,7 +337,7 @@ func TestIPFilterService_MalformedResponse(t *testing.T) {
 func TestIPFilterService_ContextTimeout(t *testing.T) {
 	for _, op := range ipFilterOps {
 		t.Run(op.name, func(t *testing.T) {
-			mock := &mockAPIServiceWithDelay{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody()}, delay: 2 * time.Second}
+			mock := &mockAPIServiceWithDelay{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody}, delay: 2 * time.Second}
 
 			start := time.Now()
 			err := op.call(createTestIPFilterServiceWithTimeout(mock, 100*time.Millisecond), context.Background(), op.fullScope()...)
@@ -367,7 +356,7 @@ func TestIPFilterService_QuickCancellation(t *testing.T) {
 		t.Run(op.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			mock := &mockAPIServiceWithDelay{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody()}}
+			mock := &mockAPIServiceWithDelay{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody}}
 
 			err := op.call(createTestIPFilterServiceWithTimeout(mock, 30*time.Second), ctx, op.fullScope()...)
 			if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
@@ -385,7 +374,7 @@ func TestIPFilterService_QuickCancellation(t *testing.T) {
 func TestIPFilterService_DefaultScope(t *testing.T) {
 	for _, op := range ipFilterOps {
 		t.Run(op.name, func(t *testing.T) {
-			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody()}}
+			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody}}
 			s := createTestIPFilterServiceWithDefaultScope(mock, requestScope{orgID: orgIPFOrg, ipFilterID: orgIPFID})
 
 			if err := op.call(s, context.Background()); err != nil {
@@ -405,7 +394,7 @@ func TestIPFilterService_DefaultScopeAndPerCallIPFilter(t *testing.T) {
 			continue
 		}
 		t.Run(op.name, func(t *testing.T) {
-			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody()}}
+			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody}}
 			s := createTestIPFilterServiceWithDefaultScope(mock, requestScope{orgID: orgIPFOrg})
 
 			if err := op.call(s, context.Background(), WithIPFilter(orgIPFID)); err != nil {
@@ -423,7 +412,7 @@ func TestIPFilterService_PerCallOverride(t *testing.T) {
 	const otherOrg = "99999999-8888-7777-6666-555555555555"
 	for _, op := range ipFilterOps {
 		t.Run(op.name, func(t *testing.T) {
-			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody()}}
+			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody}}
 			s := createTestIPFilterServiceWithDefaultScope(mock, requestScope{orgID: otherOrg, ipFilterID: orgIPFID})
 
 			if err := op.call(s, context.Background(), WithOrg(orgIPFOrg)); err != nil {
@@ -440,7 +429,7 @@ func TestIPFilterService_PerCallOverride(t *testing.T) {
 func TestIPFilterService_LastOptionWins(t *testing.T) {
 	for _, op := range ipFilterOps {
 		t.Run(op.name, func(t *testing.T) {
-			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody()}}
+			mock := &mockAPIService{response: &api.Response{StatusCode: http.StatusOK, Body: op.okBody}}
 			opts := []ScopeOption{WithOrg("99999999-8888-7777-6666-555555555555"), WithIPFilter("first"), WithOrg(orgIPFOrg), WithIPFilter(orgIPFID)}
 
 			if err := op.call(createTestIPFilterService(mock), context.Background(), opts...); err != nil {

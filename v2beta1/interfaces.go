@@ -190,4 +190,5 @@ var (
 	_ OrganizationUserService   = (*organizationUserService)(nil)
 	_ OrganizationInviteService = (*organizationInviteService)(nil)
 	_ ProjectUserService        = (*projectUserService)(nil)
+	_ IPFilterService           = (*ipFilterService)(nil)
 )
