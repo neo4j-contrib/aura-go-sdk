@@ -309,6 +309,28 @@ if err != nil {
 fmt.Printf("Deleted instance: %s\n", result.Data.ID)
 ```
 
+### Get an Instance's IP Filter
+
+```go
+ctx := context.Background()
+
+result, err := client.Instances.GetIPFilter(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithProject("your-project-uuid"), v2beta1.WithInstance("a1b2c3d4"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+if result == nil {
+    fmt.Println("No IP filter applied")
+    return
+}
+
+fmt.Printf("IP filter %s is %s on the instance\n", result.Data.Name, result.Data.Status)
+for _, cidr := range result.Data.AllowList {
+    fmt.Printf("  allows %s/%d\n", cidr.Address, cidr.PrefixLen)
+}
+// GetIPFilter returns nil and no error when the API answers with an empty body,
+// which it treats as no filter being applied.
+```
+
 ### Pause an Instance
 
 ```go

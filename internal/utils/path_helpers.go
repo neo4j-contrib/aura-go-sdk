@@ -88,6 +88,12 @@ func InstanceBackupsPath(orgID, projectID, instanceID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "backups")
 }
 
+// InstanceIPFiltersPath returns the endpoint path for the IP filter applied to
+// an instance
+func InstanceIPFiltersPath(orgID, projectID, instanceID string) string {
+	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "ip-filters")
+}
+
 // InstancePausePath returns the endpoint path for pausing an instance
 func InstancePausePath(orgID, projectID, instanceID string) string {
 	return resourcePath("organizations", orgID, "projects", projectID, "instances", instanceID, "pause")
