@@ -143,6 +143,26 @@ type OrganizationInviteService interface {
 	Delete(ctx context.Context, opts ...ScopeOption) error
 }
 
+// IPFilterService defines operations for managing the IP filters of an Aura
+// organization.
+type IPFilterService interface {
+	// List returns the IP filters of the organization selected by the scope
+	// options.
+	List(ctx context.Context, opts ...ScopeOption) (*ListIPFiltersResponse, error)
+	// Create adds an IP filter to the organization selected by the scope options;
+	// the request body precedes the options.
+	Create(ctx context.Context, req *CreateIPFilterRequest, opts ...ScopeOption) (*GetIPFilterResponse, error)
+	// Get returns the IP filter selected by the scope options (including
+	// WithIPFilter).
+	Get(ctx context.Context, opts ...ScopeOption) (*GetIPFilterResponse, error)
+	// Update changes the IP filter selected by the scope options (including
+	// WithIPFilter); the request body precedes the options.
+	Update(ctx context.Context, req *UpdateIPFilterRequest, opts ...ScopeOption) (*GetIPFilterResponse, error)
+	// Delete removes the IP filter selected by the scope options (including
+	// WithIPFilter).
+	Delete(ctx context.Context, opts ...ScopeOption) error
+}
+
 // ProjectUserService defines operations for managing users within an Aura project.
 type ProjectUserService interface {
 	// List returns all users within the organization and project selected by the
@@ -170,4 +190,5 @@ var (
 	_ OrganizationUserService   = (*organizationUserService)(nil)
 	_ OrganizationInviteService = (*organizationInviteService)(nil)
 	_ ProjectUserService        = (*projectUserService)(nil)
+	_ IPFilterService           = (*ipFilterService)(nil)
 )

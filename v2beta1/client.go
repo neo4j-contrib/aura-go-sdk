@@ -70,6 +70,7 @@ type Client struct {
 	OrganizationUsers   OrganizationUserService
 	OrganizationInvites OrganizationInviteService
 	ProjectUsers        ProjectUserService
+	IPFilters           IPFilterService
 }
 
 // config holds internal configuration (unexported).
@@ -403,8 +404,14 @@ func NewClient(opts ...Option) (*Client, error) {
 		logger:       clientLogger.With(slog.String("service", "projectUserService")),
 		defaultScope: o.config.defaultScope,
 	}
+	client.IPFilters = &ipFilterService{
+		api:          apiSvc,
+		timeout:      o.config.apiTimeout,
+		logger:       clientLogger.With(slog.String("service", "ipFilterService")),
+		defaultScope: o.config.defaultScope,
+	}
 	client.logger.Info("Aura v2beta1 API client initialized successfully",
-		slog.Int("services", 7),
+		slog.Int("services", 9),
 		slog.String("apiVersion", auraAPIVersion),
 	)
 

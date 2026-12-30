@@ -23,10 +23,19 @@ const (
 	exampleInstance = "a1b2c3d4"
 )
 
+// Canned v2beta1 responses the examples reply with.
+const (
+	instancesListed  = `{"data":[{"id":"` + exampleInstance + `","name":"orders","status":"running"}]}`
+	instanceAccepted = `{"data":{"id":"` + exampleInstance + `","name":"orders","status":"creating"}}`
+	// IP filter endpoints send the filter with no data envelope.
+	ipFilterCreated = `{"id":"12345678","name":"office"}`
+)
+
 // exampleServer stands in for https://api.neo4j.io. It answers the OAuth
-// token request and prints the method and path of every API request, so an
-// example's output shows which endpoint a call reached.
-func exampleServer() *httptest.Server {
+// token request, prints the method and path of every API request, so an
+// example's output shows which endpoint a call reached, and replies to each
+// with the status and body the example supplies.
+func exampleServer(status int, body string) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/oauth/token" {
@@ -34,20 +43,15 @@ func exampleServer() *httptest.Server {
 			return
 		}
 		fmt.Println(r.Method, r.URL.Path)
-		switch r.Method {
-		case http.MethodPost:
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = io.WriteString(w, `{"data":{"id":"`+exampleInstance+`","name":"orders","status":"creating"}}`)
-		default:
-			_, _ = io.WriteString(w, `{"data":[{"id":"`+exampleInstance+`","name":"orders","status":"running"}]}`)
-		}
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
 	}))
 }
 
 // Set the organization and project once on the client; every call then
 // inherits them.
 func Example() {
-	srv := exampleServer()
+	srv := exampleServer(http.StatusOK, instancesListed)
 	defer srv.Close()
 
 	client, err := v2beta1.NewClient(
@@ -75,7 +79,7 @@ func Example() {
 // A per-call option overrides the client default for that call only, and
 // when the same option is passed twice the last one wins.
 func ExampleWithProject() {
-	srv := exampleServer()
+	srv := exampleServer(http.StatusOK, instancesListed)
 	defer srv.Close()
 
 	client, err := v2beta1.NewClient(
@@ -107,7 +111,7 @@ func ExampleWithProject() {
 // An operation with a request body takes the body first; scope options
 // trail it.
 func ExampleInstanceService_Create() {
-	srv := exampleServer()
+	srv := exampleServer(http.StatusAccepted, instanceAccepted)
 	defer srv.Close()
 
 	client, err := v2beta1.NewClient(
@@ -141,7 +145,7 @@ func ExampleInstanceService_Create() {
 // Restore takes its request body first too; the instance comes from a
 // trailing scope option.
 func ExampleInstanceService_Restore() {
-	srv := exampleServer()
+	srv := exampleServer(http.StatusAccepted, instanceAccepted)
 	defer srv.Close()
 
 	client, err := v2beta1.NewClient(
@@ -168,7 +172,7 @@ func ExampleInstanceService_Restore() {
 // A database restore names its backup in the request body, which comes first;
 // the instance is a client default and the database a trailing scope option.
 func ExampleDatabaseService_Restore() {
-	srv := exampleServer()
+	srv := exampleServer(http.StatusAccepted, "")
 	defer srv.Close()
 
 	client, err := v2beta1.NewClient(
@@ -208,4 +212,32 @@ func ExampleWithOrg() {
 	fmt.Println(err)
 	// Output:
 	// organization ID is required: provide it via the WithOrg call option or WithDefaultOrg client option
+}
+
+// IPFilterService.Create takes its request body first; the organization comes
+// from the client default.
+func ExampleIPFilterService_Create() {
+	srv := exampleServer(http.StatusOK, ipFilterCreated)
+	defer srv.Close()
+
+	client, err := v2beta1.NewClient(
+		v2beta1.WithCredentials("client-id", "client-secret"),
+		v2beta1.WithInsecureBaseURL(srv.URL),
+		v2beta1.WithDefaultOrg(exampleOrg),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	resp, err := client.IPFilters.Create(context.Background(), &v2beta1.CreateIPFilterRequest{
+		Name:      "office",
+		AllowList: []v2beta1.IPFilterAllowListEntry{{Address: "203.0.113.0", PrefixLen: 24}},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("created", resp.Data.ID, resp.Data.Name)
+	// Output:
+	// POST /v2beta1/organizations/11111111-1111-1111-1111-111111111111/ip-filters
+	// created 12345678 office
 }

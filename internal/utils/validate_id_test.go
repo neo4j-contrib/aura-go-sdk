@@ -55,12 +55,18 @@ func TestUUIDShapeIDs_Validate(t *testing.T) {
 	}
 }
 
-// TestDatabaseBackupID_Validate covers empty, unsafe and valid cases for
-// DatabaseBackupID. The v2beta1 API types a backup ID only as a string; its
-// example is "backup-5678".
-func TestDatabaseBackupID_Validate(t *testing.T) {
+// TestOpaqueShapeIDs_Validate covers empty, unsafe and valid cases for every
+// scope constructor of opaqueShape, which share one case table. The v2beta1 API
+// types these IDs only as strings; its examples are "backup-5678" (backup) and
+// "12345678" (IP filter).
+func TestOpaqueShapeIDs_Validate(t *testing.T) {
 	ctx := context.Background()
 	logger := testValidateLogger()
+
+	constructors := map[string]func(string) RequiredID{
+		"DatabaseBackupID": DatabaseBackupID,
+		"IPFilterID":       IPFilterID,
+	}
 
 	tests := []struct {
 		name    string
@@ -75,22 +81,25 @@ func TestDatabaseBackupID_Validate(t *testing.T) {
 		{"query", "backup?x", true},
 		{"space", "backup 5678", true},
 		{"too_long", strings.Repeat("b", 129), true},
-		{"valid_spec_example", "backup-5678", false},
+		{"valid_backup_spec_example", "backup-5678", false},
+		{"valid_ip_filter_spec_example", "12345678", false},
 		{"valid_uuid", "12345678-1234-1234-1234-123456789012", false},
 		{"valid_underscore", "backup_5678", false},
 		{"valid_max_length", strings.Repeat("b", 128), false},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := Validate(ctx, logger, DatabaseBackupID(tt.value))
-			if tt.wantErr && err == nil {
-				t.Errorf("expected error for DatabaseBackupID(%q), got nil", tt.value)
-			}
-			if !tt.wantErr && err != nil {
-				t.Errorf("expected no error for DatabaseBackupID(%q), got %v", tt.value, err)
-			}
-		})
+	for ctorName, ctor := range constructors {
+		for _, tt := range tests {
+			t.Run(ctorName+"/"+tt.name, func(t *testing.T) {
+				err := Validate(ctx, logger, ctor(tt.value))
+				if tt.wantErr && err == nil {
+					t.Errorf("expected error for %s(%q), got nil", ctorName, tt.value)
+				}
+				if !tt.wantErr && err != nil {
+					t.Errorf("expected no error for %s(%q), got %v", ctorName, tt.value, err)
+				}
+			})
+		}
 	}
 }
 
@@ -133,6 +142,9 @@ func TestScopeIDs_ErrorMessages(t *testing.T) {
 		{"InviteID", InviteID, "not-a-uuid",
 			"invite ID is required: provide it via the WithInvite call option",
 			"invite ID must be " + uuidRule},
+		{"IPFilterID", IPFilterID, "a/b",
+			"IP filter ID is required: provide it via the WithIPFilter call option",
+			"IP filter ID must be 1 to 128 letters, digits, '-' or '_'"},
 	}
 
 	for _, tt := range tests {

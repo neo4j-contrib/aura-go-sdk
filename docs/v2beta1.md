@@ -7,7 +7,7 @@ and every operation against organizations, projects, instances, databases,
 database backups, organization user, organization invite and project user
 resources — all using the shared `ScopeOption` pattern
 (`WithOrg`, `WithProject`, `WithInstance`, `WithDatabase`, `WithBackup`,
-`WithUser`, `WithInvite`).
+`WithUser`, `WithInvite`, `WithIPFilter`).
 
 For the stable v1 API see [docs/v1.md](v1.md). For installation, a quick-start,
 error handling and best practices see the main [README](../README.md).
@@ -23,6 +23,7 @@ A design write-up for the scoping model lives in `AGENTS.md`, section
 - [v2beta1 Database Backup Operations](#v2beta1-database-backup-operations)
 - [v2beta1 Organization User Operations](#v2beta1-organization-user-operations)
 - [v2beta1 Organization Invite Operations](#v2beta1-organization-invite-operations)
+- [v2beta1 IP Filter Operations](#v2beta1-ip-filter-operations)
 - [v2beta1 Project User Operations](#v2beta1-project-user-operations)
 
 ---
@@ -59,8 +60,8 @@ defer client.Close()
 
 Scope (organization → project → instance → database, plus the `backup`, `user`
 and `invite` leaves) is supplied per call as variadic `ScopeOption` values —
-`WithOrg`, `WithProject`, `WithInstance`, `WithDatabase`, `WithBackup`, `WithUser`
-and `WithInvite`. Each service validates only the portion of the scope its resource
+`WithOrg`, `WithProject`, `WithInstance`, `WithDatabase`, `WithBackup`, `WithUser`,
+`WithInvite` and `WithIPFilter`. Each service validates only the portion of the scope its resource
 needs, so an org-level call ignores the lower fields.
 
 A scope can instead be set once on the client with `WithDefaultOrg`,
@@ -699,6 +700,103 @@ if err != nil {
 }
 
 fmt.Println("Invite deleted")
+```
+
+## v2beta1 IP Filter Operations
+
+`client.IPFilters` manages the IP filters of an Aura organization. The API sends
+IP filters with no `data` envelope; the SDK wraps each response in `Data` so it
+has the same shape as the other services. An IP filter ID is the opaque string
+the API returns (1 to 128 letters, digits, `-` or `_`). The v2beta1 spec does not
+describe the create and update request bodies: `CreateIPFilterRequest` and
+`UpdateIPFilterRequest` carry the writable fields of the IP filter the API
+returns.
+
+### List IP Filters
+
+```go
+ctx := context.Background()
+
+filters, err := client.IPFilters.List(ctx, v2beta1.WithOrg("your-org-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+for _, filter := range filters.Data {
+    fmt.Printf("IP filter: %s (ID: %s) allows %d CIDRs\n", filter.Name, filter.ID, len(filter.AllowList))
+}
+```
+
+### Create an IP Filter
+
+```go
+ctx := context.Background()
+
+req := &v2beta1.CreateIPFilterRequest{
+    Name: "office",
+    AllowList: []v2beta1.IPFilterAllowListEntry{
+        {Address: "203.0.113.0", PrefixLen: 24, Description: "Office network"},
+    },
+    FilteredEntities: &v2beta1.IPFilterFilteredEntities{
+        Projects: []string{"your-project-uuid"},
+    },
+}
+
+filter, err := client.IPFilters.Create(ctx, req, v2beta1.WithOrg("your-org-uuid"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Created IP filter %s (ID: %s)\n", filter.Data.Name, filter.Data.ID)
+```
+
+### Get an IP Filter
+
+```go
+ctx := context.Background()
+
+filter, err := client.IPFilters.Get(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithIPFilter("12345678"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("IP filter %s, filtering disabled: %t\n", filter.Data.Name, filter.Data.FilteringDisabled)
+```
+
+### Update an IP Filter
+
+```go
+ctx := context.Background()
+
+name := "office and VPN"
+allowList := []v2beta1.IPFilterAllowListEntry{
+    {Address: "203.0.113.0", PrefixLen: 24, Description: "Office network"},
+    {Address: "198.51.100.7", PrefixLen: 32, Description: "VPN"},
+}
+
+filter, err := client.IPFilters.Update(ctx, &v2beta1.UpdateIPFilterRequest{
+    Name:      &name,
+    AllowList: &allowList,
+}, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithIPFilter("12345678"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Printf("Updated IP filter %s\n", filter.Data.Name)
+// Only the fields that are set are sent; a set but empty AllowList clears it.
+```
+
+### Delete an IP Filter
+
+```go
+ctx := context.Background()
+
+err := client.IPFilters.Delete(ctx, v2beta1.WithOrg("your-org-uuid"), v2beta1.WithIPFilter("12345678"))
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+
+fmt.Println("IP filter deleted")
 ```
 
 ## v2beta1 Project User Operations

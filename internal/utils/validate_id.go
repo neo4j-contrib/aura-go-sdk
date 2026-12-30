@@ -137,6 +137,14 @@ func InviteID(value string) RequiredID {
 		"the WithInvite call option")
 }
 
+// IPFilterID checks that the IP filter ID is an opaque id safe as one URL path
+// segment; the v2beta1 API types it only as a string (its example is
+// "12345678").
+func IPFilterID(value string) RequiredID {
+	return newScopeID("IP filter ID", value, opaqueShape,
+		"the WithIPFilter call option")
+}
+
 // Validate checks a list of RequiredIDs in order, returning the first
 // error encountered (missing or invalid), logging via the given logger.
 // This allows us to call it with just a project ID to validate or several IDs as needed by

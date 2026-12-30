@@ -1,0 +1,3 @@
+kind: Added
+body: 'v2beta1: Add IPFilterService (client.IPFilters) to list, create, get, update and delete an organization''s IP filters, each response wrapped in Data like the other services, with the new WithIPFilter scope option'
+time: 2026-12-28T17:07:08.834024Z

@@ -29,6 +29,7 @@ type Client struct {
 	OrganizationUsers   OrganizationUserService
 	OrganizationInvites OrganizationInviteService
 	ProjectUsers        ProjectUserService
+	IPFilters           IPFilterService
 	// contains filtered or unexported fields
 }
 
@@ -50,6 +51,16 @@ type CreateBackupResponse struct {
 TYPE CreateDatabaseResponse
 type CreateDatabaseResponse struct {
 	Data DatabaseResponse `json:"data"`
+}
+
+
+TYPE CreateIPFilterRequest
+type CreateIPFilterRequest struct {
+	Name              string                    `json:"name"`
+	Description       string                    `json:"description,omitempty"`
+	AllowList         []IPFilterAllowListEntry  `json:"allow_list,omitempty"`
+	FilteredEntities  *IPFilterFilteredEntities `json:"filtered_entities,omitempty"`
+	FilteringDisabled bool                      `json:"filtering_disabled,omitempty"`
 }
 
 
@@ -193,6 +204,12 @@ type GetDatabaseResponse struct {
 }
 
 
+TYPE GetIPFilterResponse
+type GetIPFilterResponse struct {
+	Data IPFilter `json:"data"`
+}
+
+
 TYPE GetInstanceIPFilterResponse
 type GetInstanceIPFilterResponse struct {
 	Data InstanceIPFilter `json:"data"`
@@ -265,6 +282,20 @@ type IPFilterFilteredEntities struct {
 	Instances     []string `json:"instances,omitempty"`
 	Organizations []string `json:"organizations,omitempty"`
 	Projects      []string `json:"projects,omitempty"`
+}
+
+
+TYPE IPFilterService
+type IPFilterService interface {
+	List(ctx context.Context, opts ...ScopeOption) (*ListIPFiltersResponse, error)
+
+	Create(ctx context.Context, req *CreateIPFilterRequest, opts ...ScopeOption) (*GetIPFilterResponse, error)
+
+	Get(ctx context.Context, opts ...ScopeOption) (*GetIPFilterResponse, error)
+
+	Update(ctx context.Context, req *UpdateIPFilterRequest, opts ...ScopeOption) (*GetIPFilterResponse, error)
+
+	Delete(ctx context.Context, opts ...ScopeOption) error
 }
 
 
@@ -355,6 +386,12 @@ type ListBackupsResponse struct {
 TYPE ListDatabasesResponse
 type ListDatabasesResponse struct {
 	Data []DatabaseResponse `json:"data"`
+}
+
+
+TYPE ListIPFiltersResponse
+type ListIPFiltersResponse struct {
+	Data []IPFilter `json:"data"`
 }
 
 
@@ -610,6 +647,8 @@ func WithBackup(backupID string) ScopeOption
 
 func WithDatabase(databaseID string) ScopeOption
 
+func WithIPFilter(ipFilterID string) ScopeOption
+
 func WithInstance(instanceID string) ScopeOption
 
 func WithInvite(inviteID string) ScopeOption
@@ -619,6 +658,16 @@ func WithOrg(orgID string) ScopeOption
 func WithProject(projectID string) ScopeOption
 
 func WithUser(userID string) ScopeOption
+
+
+TYPE UpdateIPFilterRequest
+type UpdateIPFilterRequest struct {
+	Name              *string                   `json:"name,omitempty"`
+	Description       *string                   `json:"description,omitempty"`
+	AllowList         *[]IPFilterAllowListEntry `json:"allow_list,omitempty"`
+	FilteredEntities  *IPFilterFilteredEntities `json:"filtered_entities,omitempty"`
+	FilteringDisabled *bool                     `json:"filtering_disabled,omitempty"`
+}
 
 
 TYPE UpdateInstanceRequest

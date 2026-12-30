@@ -12,7 +12,7 @@ package v2beta1
 //     WithDefaultProject or WithDefaultInstance, and
 //
 //   - per-call overrides, passed as ScopeOption values (WithOrg, WithProject,
-//     WithInstance, WithDatabase, WithBackup, WithUser, WithInvite).
+//     WithInstance, WithDatabase, WithBackup, WithUser, WithInvite, WithIPFilter).
 //
 // A per-call option overrides the matching client default; an option that is left
 // unset inherits the default. This keeps the common case to a one-line call when
@@ -32,6 +32,7 @@ type requestScope struct {
 	backupID   string
 	userID     string
 	inviteID   string
+	ipFilterID string
 }
 
 // ScopeOption customises the scope of a single operation.
@@ -98,4 +99,10 @@ func WithUser(userID string) ScopeOption {
 // OrganizationInviteService.Delete.
 func WithInvite(inviteID string) ScopeOption {
 	return func(s *requestScope) { s.inviteID = inviteID }
+}
+
+// WithIPFilter sets the IP filter ID for a scope. Used by the IPFilterService
+// operations that address a single IP filter.
+func WithIPFilter(ipFilterID string) ScopeOption {
+	return func(s *requestScope) { s.ipFilterID = ipFilterID }
 }
