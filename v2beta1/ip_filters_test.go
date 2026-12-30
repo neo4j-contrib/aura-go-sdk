@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -269,17 +268,22 @@ func TestIPFilterService_NilRequest(t *testing.T) {
 }
 
 func TestIPFilterService_InvalidID(t *testing.T) {
+	const (
+		missingOrg      = "organization ID is required: provide it via the WithOrg call option or WithDefaultOrg client option"
+		invalidOrg      = "organization ID must be an hex string formatted as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+		invalidIPFilter = "IP filter ID must be 1 to 128 letters, digits, '-' or '_'"
+	)
 	tests := []struct {
 		name     string
 		opts     []ScopeOption
 		wantErr  string
 		byIDOnly bool
 	}{
-		{"missing org", []ScopeOption{WithIPFilter(orgIPFID)}, "organization ID is required", false},
-		{"malformed org", []ScopeOption{WithOrg("not-a-uuid"), WithIPFilter(orgIPFID)}, "organization ID must be", false},
+		{"missing org", []ScopeOption{WithIPFilter(orgIPFID)}, missingOrg, false},
+		{"malformed org", []ScopeOption{WithOrg("not-a-uuid"), WithIPFilter(orgIPFID)}, invalidOrg, false},
 		{"missing IP filter", []ScopeOption{WithOrg(orgIPFOrg)}, "IP filter ID is required: provide it via the WithIPFilter call option", true},
-		{"IP filter with slash", []ScopeOption{WithOrg(orgIPFOrg), WithIPFilter("a/b")}, "IP filter ID must be", true},
-		{"IP filter dot segment", []ScopeOption{WithOrg(orgIPFOrg), WithIPFilter("..")}, "IP filter ID must be", true},
+		{"IP filter with slash", []ScopeOption{WithOrg(orgIPFOrg), WithIPFilter("a/b")}, invalidIPFilter, true},
+		{"IP filter dot segment", []ScopeOption{WithOrg(orgIPFOrg), WithIPFilter("..")}, invalidIPFilter, true},
 	}
 	for _, op := range ipFilterOps {
 		for _, tt := range tests {
@@ -289,8 +293,8 @@ func TestIPFilterService_InvalidID(t *testing.T) {
 			t.Run(op.name+"/"+tt.name, func(t *testing.T) {
 				mock := &mockAPIService{}
 				err := op.call(createTestIPFilterService(mock), context.Background(), tt.opts...)
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("error = %v, want it to contain %q", err, tt.wantErr)
+				if err == nil || err.Error() != tt.wantErr {
+					t.Fatalf("error = %v, want %q", err, tt.wantErr)
 				}
 				if mock.lastMethod != "" {
 					t.Errorf("expected no API call, got %s %q", mock.lastMethod, mock.lastPath)
