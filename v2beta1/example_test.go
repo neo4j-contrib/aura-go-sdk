@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	v2beta1 "github.com/neo4j-contrib/aura-go-sdk/v2beta1"
@@ -34,8 +35,11 @@ func exampleServer() *httptest.Server {
 			return
 		}
 		fmt.Println(r.Method, r.URL.Path)
-		switch r.Method {
-		case http.MethodPost:
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/ip-filters"):
+			// IP filter endpoints send the filter with no data envelope.
+			_, _ = io.WriteString(w, `{"id":"12345678","name":"office"}`)
+		case r.Method == http.MethodPost:
 			w.WriteHeader(http.StatusAccepted)
 			_, _ = io.WriteString(w, `{"data":{"id":"`+exampleInstance+`","name":"orders","status":"creating"}}`)
 		default:
@@ -225,13 +229,15 @@ func ExampleIPFilterService_Create() {
 		log.Fatal(err)
 	}
 
-	_, err = client.IPFilters.Create(context.Background(), &v2beta1.CreateIPFilterRequest{
+	resp, err := client.IPFilters.Create(context.Background(), &v2beta1.CreateIPFilterRequest{
 		Name:      "office",
 		AllowList: []v2beta1.IPFilterAllowListEntry{{Address: "203.0.113.0", PrefixLen: 24}},
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
+	fmt.Println("created", resp.Data.ID, resp.Data.Name)
 	// Output:
 	// POST /v2beta1/organizations/11111111-1111-1111-1111-111111111111/ip-filters
+	// created 12345678 office
 }

@@ -161,9 +161,6 @@ func (s *ipFilterService) List(ctx context.Context, opts ...ScopeOption) (*ListI
 		s.logger.ErrorContext(ctx, "failed to unmarshal IP filters response", slog.String("error", err.Error()))
 		return nil, err
 	}
-	if filters == nil {
-		filters = []IPFilter{}
-	}
 
 	s.logger.DebugContext(ctx, "IP filters listed successfully", slog.String("orgID", sc.orgID), slog.Int("count", len(filters)))
 	return &ListIPFiltersResponse{Data: filters}, nil
