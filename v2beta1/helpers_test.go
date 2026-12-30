@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// Assertion helpers shared by the v2beta1 service tests.
+// Helpers shared by the v2beta1 service tests: JSON assertions and test-value
+// constructors.
 
 // assertSameJSON compares got and want by their JSON encoding.
 func assertSameJSON(t *testing.T, what string, got, want any) {
