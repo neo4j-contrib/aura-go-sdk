@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -434,4 +435,42 @@ func TestIPFilterService_DefaultScopeBodyFirst(t *testing.T) {
 		t.Errorf("Update path = %q, want %q", mock.lastPath, orgIPFOnePath)
 	}
 	assertBody(t, mock.lastBody, map[string]any{"description": "office"})
+}
+
+// The live API sends updated_at as an HTTP date, not the RFC 3339 of the spec.
+func TestIPFilters_HTTPDateUpdatedAt(t *testing.T) {
+	body := strings.Replace(orgIPFBody, "2026-01-01T00:00:00Z", "Fri, 21 Aug 2026 17:06:22 GMT", 1)
+	want := mustParseTime("2026-08-21T17:06:22Z")
+	scope := requestScope{orgID: orgIPFOrg, projectID: orgIPFOrg, instanceID: "abcdef12", ipFilterID: orgIPFID}
+	response := func(body string) *mockAPIService {
+		return &mockAPIService{response: &api.Response{StatusCode: 200, Body: []byte(body)}}
+	}
+
+	list, err := createTestIPFilterServiceWithDefaultScope(response("["+body+"]"), scope).List(context.Background())
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	one, err := createTestIPFilterServiceWithDefaultScope(response(body), scope).Get(context.Background())
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	instances := &instanceService{
+		api:     response(strings.Replace(body, "{", `{"status":"ACTIVE",`, 1)),
+		timeout: 30 * time.Second, logger: testLogger(), defaultScope: scope,
+	}
+	applied, err := instances.GetIPFilter(context.Background())
+	if err != nil {
+		t.Fatalf("GetIPFilter: %v", err)
+	}
+	if applied.Data.Status != IPFilterStatusActive || applied.Data.ID != orgIPFID {
+		t.Errorf("GetIPFilter = %+v", applied.Data)
+	}
+
+	for name, got := range map[string]*time.Time{
+		"List": list.Data[0].UpdatedAt, "Get": one.Data.UpdatedAt, "GetIPFilter": applied.Data.UpdatedAt,
+	} {
+		if got == nil || !got.Equal(want) {
+			t.Errorf("%s UpdatedAt = %v, want %v", name, got, want)
+		}
+	}
 }
