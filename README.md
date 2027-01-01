@@ -401,14 +401,13 @@ go run main.go
 
 ## CI & Releases
 
-Three GitHub Actions workflows manage CI and the release process.
+GitHub Actions workflows manage CI and the release process.
 
 ### Workflows
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | **CI** | Push to `main`, every PR | Runs tests with the race detector, golangci-lint, and `go build ./...` |
-| **Changelog check** | Every PR | Fails if the PR changes `.go` files but has no entry in `.changes/unreleased/` |
 | **Release** | Push of a `vX.Y.Z` tag | Gates on tests, extracts the changelog section, creates a GitHub Release |
 
 ### API surface contract test
@@ -466,9 +465,7 @@ Every PR that changes Go source files needs a changie fragment. Run:
 changie new
 ```
 
-Choose a kind and write a one-line summary, then commit the generated `.yaml` file alongside your code changes. The Changelog check workflow will fail the PR if this step is skipped.
-
-To bypass the check for a PR that genuinely needs no entry (docs-only, CI-only, or test-only changes), add the **`no-changelog`** label to the PR.
+Choose a kind and write a one-line summary, then commit the generated `.yaml` file alongside your code changes.
 
 ---
 
