@@ -150,3 +150,4 @@ An ADR records the why and the shape of a decision, not the code.
 | [0017](./0017-the-go-directive-names-a-patched-supported-release.md) | The go directive names a patched, supported release | accepted |
 
 Add a row here in the same change that adds an ADR.
+| [0018](./0018-response-timestamps-are-time-values-decoded-by-one-parser.md) | Response timestamps are time values decoded by one parser | proposed |
