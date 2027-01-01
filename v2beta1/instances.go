@@ -484,11 +484,16 @@ func (s *instanceService) GetIPFilter(ctx context.Context, opts ...ScopeOption) 
 		return nil, nil
 	}
 
-	var filter InstanceIPFilter
-	if err := json.Unmarshal(resp.Body, &filter); err != nil {
+	var body struct {
+		ipFilterBody
+		Status IPFilterStatus `json:"status"`
+	}
+	if err := json.Unmarshal(resp.Body, &body); err != nil {
 		s.logger.ErrorContext(ctx, "failed to unmarshal instance IP filter response", slog.String("error", err.Error()))
 		return nil, err
 	}
+
+	filter := InstanceIPFilter{IPFilter: body.filter(), Status: body.Status}
 
 	s.logger.DebugContext(ctx, "instance IP filter retrieved", slog.String("instanceID", sc.instanceID), slog.String("ipFilterID", filter.ID))
 	return &GetInstanceIPFilterResponse{Data: filter}, nil

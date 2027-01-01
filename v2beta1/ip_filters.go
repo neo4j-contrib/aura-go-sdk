@@ -9,7 +9,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/neo4j-contrib/aura-go-sdk/internal/api"
@@ -31,6 +33,41 @@ type IPFilter struct {
 	FilteredEntities  IPFilterFilteredEntities `json:"filtered_entities"`
 	FilteringDisabled bool                     `json:"filtering_disabled"`
 	UpdatedAt         *time.Time               `json:"updated_at,omitempty"`
+}
+
+// httpDate decodes a timestamp in the HTTP date format the API sends for IP
+// filters ("Fri, 21 Aug 2026 17:06:22 GMT"), or in the RFC 3339 format its spec
+// describes.
+type httpDate time.Time
+
+func (d *httpDate) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	t, err := http.ParseTime(s)
+	if err != nil {
+		t, err = time.Parse(time.RFC3339, s)
+	}
+	if err != nil {
+		return fmt.Errorf("invalid timestamp %q: %w", s, err)
+	}
+	*d = httpDate(t)
+	return nil
+}
+
+// ipFilterBody is an IPFilter as the API sends it. It is a separate type so that
+// IPFilter gets no UnmarshalJSON method, which InstanceIPFilter would inherit
+// through embedding and so drop its Status.
+type ipFilterBody struct {
+	IPFilter
+	UpdatedAt *httpDate `json:"updated_at"` // shadows IPFilter.UpdatedAt
+}
+
+func (b ipFilterBody) filter() IPFilter {
+	f := b.IPFilter
+	f.UpdatedAt = (*time.Time)(b.UpdatedAt)
+	return f
 }
 
 // IPFilterAllowListEntry is one CIDR an IP filter allows.
@@ -130,12 +167,12 @@ func (s *ipFilterService) filterScope(ctx context.Context, opts []ScopeOption) (
 
 // decodeIPFilter unmarshals a bare IP filter body and wraps it in Data.
 func (s *ipFilterService) decodeIPFilter(ctx context.Context, body []byte) (*GetIPFilterResponse, error) {
-	var filter IPFilter
+	var filter ipFilterBody
 	if err := json.Unmarshal(body, &filter); err != nil {
 		s.logger.ErrorContext(ctx, "failed to unmarshal IP filter response", slog.String("error", err.Error()))
 		return nil, err
 	}
-	return &GetIPFilterResponse{Data: filter}, nil
+	return &GetIPFilterResponse{Data: filter.filter()}, nil
 }
 
 // List returns the IP filters of the organization selected by the scope options.
@@ -156,10 +193,15 @@ func (s *ipFilterService) List(ctx context.Context, opts ...ScopeOption) (*ListI
 		return nil, err
 	}
 
-	var filters []IPFilter
-	if err := json.Unmarshal(resp.Body, &filters); err != nil {
+	var bodies []ipFilterBody
+	if err := json.Unmarshal(resp.Body, &bodies); err != nil {
 		s.logger.ErrorContext(ctx, "failed to unmarshal IP filters response", slog.String("error", err.Error()))
 		return nil, err
+	}
+
+	filters := make([]IPFilter, len(bodies))
+	for i, b := range bodies {
+		filters[i] = b.filter()
 	}
 
 	s.logger.DebugContext(ctx, "IP filters listed successfully", slog.String("orgID", sc.orgID), slog.Int("count", len(filters)))
