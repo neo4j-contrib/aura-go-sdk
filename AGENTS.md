@@ -401,8 +401,7 @@ Commit the resulting diff in `testdata/api_surface.golden` (or `v2beta1/testdata
 - Title and body follow `.github/pull_request_template.md`; guidance and a filled example are in `docs/pr-descriptions.md` (ADR-0009). Verification lists only what actually ran, and the body is updated after every fix round
 - One logical change per PR; breaking changes (renamed types, removed fields, interface additions) get their own PR
 - A changie fragment in `.changes/unreleased/` is required for every user-visible change — run `changie new` and commit the generated YAML alongside your code
-- PRs that touch only docs, CI, or tests may add the `no-changelog` label to bypass the changelog check workflow
-- Required checks before review: `go test -race ./...`, `golangci-lint run`, `go build ./...` (includes `examples/`) — `go test -race ./...` includes `TestAPISurface`, so an unreviewed surface change fails CI rather than just the changelog check
+- Required checks before review: `go test -race ./...`, `golangci-lint run`, `go build ./...` (includes `examples/`) — `go test -race ./...` includes `TestAPISurface`, so an unreviewed surface change fails CI
 
 ## Gates and Escalation
 
