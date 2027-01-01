@@ -4,7 +4,8 @@ area: process
 date: 2026-12-23
 deciders: aura-go-sdk maintainers
 name: 0010-gates-are-fixed-or-escalated-never-bypassed
-status: accepted
+status: superseded
+status_note: Superseded by ADR-0019, which lets agents apply no-changelog
 tags:
   - agents
   - ci
@@ -66,3 +67,7 @@ pull requests, costing a review round each time.
 - Some work stops and waits for a human; that is the intended cost.
 - Each new gate costs a clear failure message and a line in `AGENTS.md`.
 - The rule set grows from observed findings, not speculation.
+
+## Later references
+
+- ADR-0019 supersedes this decision.

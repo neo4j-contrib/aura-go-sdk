@@ -406,7 +406,7 @@ Commit the resulting diff in `testdata/api_surface.golden` (or `v2beta1/testdata
 
 ## Gates and Escalation
 
-Gates are fixed or escalated, never bypassed (ADR-0010).
+Gates are fixed or escalated, never bypassed (ADR-0019).
 
 | Gate | Where | Local command | When red |
 |---|---|---|---|
@@ -424,7 +424,7 @@ Gates are fixed or escalated, never bypassed (ADR-0010).
 
 - **Never merge over a red required check.** If it cannot be fixed in the change, stop and escalate to the human driver with the gate, the failure and the options
 - **Allow-lists and baselines only shrink.** Never add an entry, a `//nolint`, or a golden-file regeneration just to make a check pass
-- **Never apply an approval or exception label yourself**, even through the maintainer's account
+- **Never apply an approval or exception label yourself**, even through the maintainer's account. The one exception is `no-changelog`: apply it to a PR you were asked to open or update, after checking the whole diff touches only docs, CI or tests, and say that you did (ADR-0019)
 - **A blocked action is reported, not routed around.** When a permission prompt, classifier or hook denies an action, report it and wait; never retry it through another tool, a script or a subagent
 - **A new gate explains itself:** its failure message names the rule, the fix and the escalation (asserted by a test when the check is Go code, printed by a failure step when it is a CI step), and the same PR adds a row to the table above
 - **Recurring findings become rules:** a review finding seen at least 5 times across at least 3 PRs, with a general remedy, is proposed as a rule here or, better, as a lint or test
